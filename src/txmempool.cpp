@@ -44,7 +44,15 @@ using namespace mining;
 
         std::optional<CoinImpl> GetCoin(const COutPoint &outpoint, uint64_t maxScriptSize) const override
         {
-            CTransactionRef ptx = mempool.GetNL(outpoint.GetTxId());
+            CTransactionRef ptx;
+            if (auto it = mCache.find(outpoint.GetTxId()); it != mCache.end()) {
+                ptx = it->second;
+            } else {
+                ptx = mempool.GetNL(outpoint.GetTxId());
+                if (ptx) {
+                    mCache.emplace(outpoint.GetTxId(), ptx);
+                }
+            }
             if (ptx) {
                 if (outpoint.GetN() < ptx->vout.size()) {
                     return CoinImpl::MakeNonOwningWithScript(ptx->vout[outpoint.GetN()], MEMPOOL_HEIGHT, false);
@@ -73,6 +81,7 @@ using namespace mining;
 
         const CTxMemPool& mempool;
         const CoinsDBView& mDBView;
+        mutable std::map<TxId, CTransactionRef> mCache;
     };
 
 /**
@@ -1010,6 +1019,43 @@ void CTxMemPool::RemoveForReorg(
         if (!validLP) {
             mapTx.modify(it, update_lock_points(lp));
         }
+    }
+
+    setEntries setAllRemoves;
+    for (txiter it : txToRemove) {
+        GetDescendantsNL(it, setAllRemoves);
+    }
+    CEnsureNonNullChangeSet nonNullChangeSet{*this, changeSet};
+    removeStagedNL(setAllRemoves, nonNullChangeSet.Get(), noConflict, MemPoolRemovalReason::REORG);
+}
+
+void CTxMemPool::RemoveInvalidLegacyTxns(
+    const CoinsDB& coinsTip,
+    const DisconnectedBlockTransactions& disconnectpool,
+    int32_t genesisActivationHeight,
+    const CJournalChangeSetPtr& changeSet)
+{
+    std::unique_lock lock{smtx};
+    setEntries txToRemove;
+    {
+        CoinsDBView tipView{ coinsTip };
+        CoinsViewLockedMemPoolNL view{ *this, tipView };
+        CCoinsViewCache viewMemPool{ view };
+        disconnectpool.AddOutputsToView(viewMemPool, genesisActivationHeight);
+
+        for (txiter it = mapTx.begin(); it != mapTx.end(); ++it) {
+            const auto tx = it->GetSharedTx();
+            if (tx->nVersion < 10) {
+                std::string reason;
+                if (!CheckStrictLegacyTxInputs(*tx, viewMemPool, reason)) {
+                    txToRemove.insert(it);
+                }
+            }
+        }
+    }
+
+    if (txToRemove.empty()) {
+        return;
     }
 
     setEntries setAllRemoves;
@@ -2991,5 +3037,14 @@ DisconnectedBlockTransactions::~DisconnectedBlockTransactions()
         LogPrintf(
             "ERROR in ~DisconnectedBlockTransactions: queuedTx not empty!"
             " Some transactions will be dropped from mempool.\n");
+    }
+}
+
+void DisconnectedBlockTransactions::AddOutputsToView(
+    CCoinsViewCache& view,
+    int32_t genesisActivationHeight) const
+{
+    for (const auto& tx : queuedTx) {
+        AddCoins(view, *tx, MEMPOOL_HEIGHT, genesisActivationHeight, true);
     }
 }

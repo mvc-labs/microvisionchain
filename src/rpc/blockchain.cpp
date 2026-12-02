@@ -1867,6 +1867,8 @@ UniValue getblockchaininfo(const Config &config,
             "active chain, in hexadecimal\n"
             "  \"pruned\": xx,             (boolean) if the blocks are subject "
             "to pruning\n"
+            "  \"stricttxversionheight\": xxxxxx, (numeric) activation height for "
+            "strict transaction version rules\n"
             "  \"pruneheight\": xxxxxx,    (numeric) lowest-height complete "
             "block stored\n"
             "  \"softforks\": [            (array) status of softforks in "
@@ -1902,6 +1904,7 @@ UniValue getblockchaininfo(const Config &config,
              GuessVerificationProgress(config.GetChainParams().TxData(), tip)));
     obj.push_back(Pair("chainwork", tip->GetChainWork().GetHex()));
     obj.push_back(Pair("pruned", fPruneMode));
+    obj.push_back(Pair("stricttxversionheight", config.GetStrictTxVersionHeight()));
 
     const Consensus::Params &consensusParams =
         config.GetChainParams().GetConsensus();
@@ -1912,6 +1915,16 @@ UniValue getblockchaininfo(const Config &config,
     // version 5 is introduced only for this RPC (we will never receive block
     // with version 5)
     softforks.push_back(SoftForkDesc("csv", 5, tip, consensusParams));
+    {
+        UniValue strictTxVersionFork(UniValue::VOBJ);
+        strictTxVersionFork.push_back(Pair("id", "stricttxversion"));
+        strictTxVersionFork.push_back(Pair("version", 10));
+        UniValue strictTxVersionReject(UniValue::VOBJ);
+        strictTxVersionReject.push_back(
+            Pair("status", IsStrictTxVersionEnabled(config, tip->GetHeight())));
+        strictTxVersionFork.push_back(Pair("reject", strictTxVersionReject));
+        softforks.push_back(strictTxVersionFork);
+    }
     obj.push_back(Pair("softforks", softforks));
 
     if (fPruneMode) {

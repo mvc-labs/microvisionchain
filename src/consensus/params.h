@@ -28,6 +28,11 @@ struct Params {
       * It is not the height of the last block with the old rules.
       */
     int32_t genesisHeight;
+    /** Block height at which strict transaction version rules become active.
+      * The specified block height is the height of the block where the new rules are active.
+      * It is not the height of the last block with the old rules.
+      */
+    int32_t strictTxVersionHeight;
     /**
      * Minimum blocks including miner confirmation of the total of 2016 blocks
      * in a retargeting period, (nPowTargetTimespan / nPowTargetSpacing) which

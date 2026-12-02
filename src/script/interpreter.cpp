@@ -337,6 +337,44 @@ static bool CheckMinimalPush(const valtype &data, opcodetype opcode) {
     return true;
 }
 
+bool IsStrictLegacyP2PKHScriptSig(const CScript &scriptSig) {
+    CScript::const_iterator pc = scriptSig.begin();
+    opcodetype opcode1, opcode2;
+    valtype vchSig, vchPubKey;
+
+    // 1) Canonical minimal push of DER signature + sighash byte (64..73 bytes)
+    if (!scriptSig.GetOp(pc, opcode1, vchSig)) {
+        return false;
+    }
+    if (opcode1 == OP_0 || opcode1 > OP_PUSHDATA4 || !CheckMinimalPush(vchSig, opcode1)) {
+        return false;
+    }
+    if (vchSig.size() < 64 || vchSig.size() > 73) {
+        return false;
+    }
+    ScriptError serror = SCRIPT_ERR_OK;
+    constexpr uint32_t kSigFlags =
+        SCRIPT_VERIFY_DERSIG | SCRIPT_VERIFY_LOW_S |
+        SCRIPT_VERIFY_STRICTENC | SCRIPT_ENABLE_SIGHASH_FORKID;
+    if (!CheckSignatureEncoding(vchSig, kSigFlags, &serror)) {
+        return false;
+    }
+
+    // 2) Canonical minimal push of compressed (33B) or uncompressed (65B) pubkey
+    if (!scriptSig.GetOp(pc, opcode2, vchPubKey)) {
+        return false;
+    }
+    if (opcode2 == OP_0 || opcode2 > OP_PUSHDATA4 || !CheckMinimalPush(vchPubKey, opcode2)) {
+        return false;
+    }
+    if (!CheckPubKeyEncoding(vchPubKey, SCRIPT_VERIFY_STRICTENC, &serror)) {
+        return false;
+    }
+
+    // 3) Exact 2-push scriptSig, zero trailing bytes or extra stack items
+    return pc == scriptSig.end();
+}
+
 static bool IsOpcodeDisabled(opcodetype opcode) {
     switch (opcode) {
         case OP_2MUL:

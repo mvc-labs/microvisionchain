@@ -4,7 +4,10 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <clientversion.h>
+#include <coins.h>
 #include <config.h>
+#include <txdb.h>
+#include <validation.h>
 #include <logging.h>
 #include <memusage.h>
 #include <mining/journal_change_set.h>
@@ -12,6 +15,7 @@
 #include <policy/policy.h>
 #include <scheduler.h>
 #include <time_locked_mempool.h>
+#include <txmempool.h>
 #include <txn_validator.h>
 
 using namespace mining;
@@ -353,6 +357,50 @@ size_t CTimeLockedMempool::estimateMemoryUsage() const
 {
     std::shared_lock lock { mMtx };
     return estimateMemoryUsageNL();
+}
+
+// Remove transactions that strict transaction version activation makes invalid: legacy
+// (nVersion < 10) transactions that fail strict P2PKH rules, and transactions whose inputs
+// disappeared because their parents were just removed from the main mempool.
+void CTimeLockedMempool::removeInvalidLegacyTxns(const CoinsDB& coinsTip, const CTxMemPool& pool,
+                                                 const DisconnectedBlockTransactions& disconnectpool,
+                                                 int32_t genesisActivationHeight)
+{
+    std::vector<CTransactionRef> candidates {};
+    {
+        std::shared_lock lock { mMtx };
+        for (const auto& info : mTransactionMap.get<TagTxID>()) {
+            candidates.push_back(info.GetTx());
+        }
+    }
+    if (candidates.empty()) {
+        return;
+    }
+
+    // Inputs may be unconfirmed outputs held by the main mempool. Look them up without
+    // holding mMtx: the main mempool takes its own lock before ours (CheckTxConflicts).
+    std::vector<CTransactionRef> txToRemove {};
+    {
+        CoinsDBView tipView { coinsTip };
+        CCoinsViewMemPool mempoolView { tipView, pool };
+        CCoinsViewCache view { mempoolView };
+        disconnectpool.AddOutputsToView(view, genesisActivationHeight);
+
+        for (const auto& txn : candidates) {
+            std::string reason;
+            if (!view.HaveInputs(*txn) || !CheckStrictLegacyTxInputs(*txn, view, reason)) {
+                txToRemove.push_back(txn);
+            }
+        }
+    }
+
+    std::unique_lock lock { mMtx };
+    const auto& index { mTransactionMap.get<TagTxID>() };
+    for (const auto& txn : txToRemove) {
+        if (index.find(txn) != index.end()) {
+            removeNL(txn);
+        }
+    }
 }
 
 // Load or reload our config

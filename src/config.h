@@ -64,6 +64,8 @@ public:
     virtual uint64_t GetMaxSendQueuesBytes() const = 0; // calculated based on factorMaxSendQueuesBytes
     virtual mining::CMiningFactory::BlockAssemblerType GetMiningCandidateBuilder() const = 0;
     virtual int32_t GetGenesisActivationHeight() const = 0;
+    virtual int32_t GetStrictTxVersionHeight() const = 0;
+    virtual bool GetStrictTxVersionPolicy() const = 0;
     virtual int GetMaxConcurrentAsyncTasksPerNode() const = 0;
     virtual int GetMaxParallelBlocks() const = 0;
     virtual int GetPerBlockScriptValidatorThreadsCount() const = 0;
@@ -182,6 +184,8 @@ public:
     virtual void SetFactorMaxSendQueuesBytes(uint64_t factorMaxSendQueuesBytes) = 0;
     virtual void SetMiningCandidateBuilder(mining::CMiningFactory::BlockAssemblerType type) = 0;
     virtual bool SetGenesisActivationHeight(int32_t genesisActivationHeightIn, std::string* err = nullptr) = 0;
+    virtual bool SetStrictTxVersionHeight(int32_t strictTxVersionHeightIn, std::string* err = nullptr) = 0;
+    virtual void SetStrictTxVersionPolicy(bool enable) = 0;
     virtual bool SetMaxConcurrentAsyncTasksPerNode(
         int maxConcurrentAsyncTasksPerNode,
         std::string* error = nullptr) = 0;
@@ -379,6 +383,12 @@ public:
 
     bool SetGenesisActivationHeight(int32_t genesisActivationHeightIn, std::string* err = nullptr) override;
     int32_t GetGenesisActivationHeight() const override;
+
+    bool SetStrictTxVersionHeight(int32_t strictTxVersionHeightIn, std::string* err = nullptr) override;
+    int32_t GetStrictTxVersionHeight() const override;
+
+    void SetStrictTxVersionPolicy(bool enable) override;
+    bool GetStrictTxVersionPolicy() const override;
 
     bool SetMaxConcurrentAsyncTasksPerNode(
         int maxConcurrentAsyncTasksPerNode,
@@ -637,6 +647,8 @@ private:
         mining::CMiningFactory::BlockAssemblerType blockAssemblerType;
 
         int32_t genesisActivationHeight;
+        int32_t strictTxVersionHeight;
+        bool strictTxVersionPolicy;
 
         int mMaxConcurrentAsyncTasksPerNode;
 
@@ -873,6 +885,21 @@ public:
 
     bool SetGenesisActivationHeight(int32_t genesisActivationHeightIn, std::string* err = nullptr) override { genesisActivationHeight = genesisActivationHeightIn; return true; }
     int32_t GetGenesisActivationHeight() const override { return genesisActivationHeight; }
+
+    bool SetStrictTxVersionHeight(int32_t strictTxVersionHeightIn, std::string* err = nullptr) override {
+        if (strictTxVersionHeightIn < 1) {
+            if (err) {
+                *err = "Strict transaction version activation height cannot be configured with a zero or negative value.";
+            }
+            return false;
+        }
+        strictTxVersionHeight = strictTxVersionHeightIn;
+        return true;
+    }
+    int32_t GetStrictTxVersionHeight() const override { return strictTxVersionHeight; }
+
+    void SetStrictTxVersionPolicy(bool enable) override { strictTxVersionPolicy = enable; }
+    bool GetStrictTxVersionPolicy() const override { return strictTxVersionPolicy; }
 
     bool SetMaxConcurrentAsyncTasksPerNode(
         int maxConcurrentAsyncTasksPerNode,
@@ -1290,6 +1317,8 @@ private:
     uint64_t dataCarrierSize { DEFAULT_DATA_CARRIER_SIZE };
     bool dataCarrier {DEFAULT_ACCEPT_DATACARRIER};
     int32_t genesisActivationHeight;
+    int32_t strictTxVersionHeight{std::numeric_limits<int32_t>::max()};
+    bool strictTxVersionPolicy{true};
     uint64_t maxTxSizePolicy{ DEFAULT_MAX_TX_SIZE_POLICY_AFTER_GENESIS };
     uint64_t minConsolidationFactor{ DEFAULT_MIN_CONSOLIDATION_FACTOR };
     uint64_t maxConsolidationInputScriptSize{DEFAULT_MAX_CONSOLIDATION_INPUT_SCRIPT_SIZE };

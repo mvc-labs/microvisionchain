@@ -20,6 +20,9 @@
 
 #define GENESIS_ACTIVATION_MAIN                 1
 #define GENESIS_ACTIVATION_TESTNET              1
+#define STRICT_TX_VERSION_ACTIVATION_MAIN       205344
+// The old testnet is gone; a rebuilt one enforces the rule from its first block.
+#define STRICT_TX_VERSION_ACTIVATION_TESTNET    1
 
 static CBlock CreateGenesisBlock(const char *pszTimestamp,
                                  const CScript &genesisOutputScript,
@@ -185,6 +188,9 @@ public:
         // February 2020, Genesis Upgrade
         consensus.genesisHeight = GENESIS_ACTIVATION_MAIN;
 
+        // Strict transaction version activation height
+        consensus.strictTxVersionHeight = STRICT_TX_VERSION_ACTIVATION_MAIN;
+
         /**
          * The message start string is designed to be unlikely to occur in
          * normal data. The characters are rarely used upper ASCII, not valid as
@@ -332,6 +338,9 @@ public:
 
         // February 2020, Genesis Upgrade
         consensus.genesisHeight = GENESIS_ACTIVATION_TESTNET;
+
+        // Strict transaction version activation height
+        consensus.strictTxVersionHeight = STRICT_TX_VERSION_ACTIVATION_TESTNET;
 
         diskMagic[0] = 0xA5;
         diskMagic[1] = 0x5A;

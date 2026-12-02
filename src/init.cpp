@@ -366,6 +366,18 @@ std::string HelpMessage(HelpMessageMode mode, const Config& config) {
                   defaultChainParams->GetConsensus().genesisHeight));
 
     strUsage += HelpMessageOpt(
+        "-stricttxversionheight=<n>",
+        strprintf("Set block height at which strict transaction version rules become active "
+                  "(default: %u).",
+                  defaultChainParams->GetConsensus().strictTxVersionHeight));
+
+    strUsage += HelpMessageOpt(
+        "-stricttxversionpolicy=<0|1>",
+        strprintf("Enforce strict transaction version rules in mempool policy prior to "
+                  "consensus activation (default: %u).",
+                  1));
+
+    strUsage += HelpMessageOpt(
         "-loadblock=<file>",
         _("Imports blocks from external blk000??.dat file on startup"));
 
@@ -2322,6 +2334,17 @@ bool AppInitParameterInteraction(ConfigInit &config) {
     if (std::string err; !config.SetGenesisActivationHeight(genesisActivationHeight, &err)) {
         return InitError(err);
     }
+
+    // Configure strict transaction version activation height and mempool policy.
+    int64_t strictTxVersionHeightArg = gArgs.GetArg("-stricttxversionheight", chainparams.GetConsensus().strictTxVersionHeight);
+    if (strictTxVersionHeightArg < 1 || strictTxVersionHeightArg > std::numeric_limits<int32_t>::max()) {
+        return InitError(strprintf("Strict transaction version activation height must be between 1 and %d.",
+                                   std::numeric_limits<int32_t>::max()));
+    }
+    if (std::string err; !config.SetStrictTxVersionHeight(static_cast<int32_t>(strictTxVersionHeightArg), &err)) {
+        return InitError(err);
+    }
+    config.SetStrictTxVersionPolicy(gArgs.GetBoolArg("-stricttxversionpolicy", true));
 
     if (std::string err; !config.SetMaxStackMemoryUsage(
         uint64_t(100000000),

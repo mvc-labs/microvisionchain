@@ -706,6 +706,12 @@ public:
 
     void Clear();
 
+    void RemoveInvalidLegacyTxns(
+            const CoinsDB& coinsTip,
+            const DisconnectedBlockTransactions& disconnectpool,
+            int32_t genesisActivationHeight,
+            const mining::CJournalChangeSetPtr& changeSet);
+
     void QueryHashes(std::vector<uint256> &vtxid);
     bool IsSpent(const COutPoint &outpoint);
     CTransactionWrapperRef IsSpentBy(const COutPoint &outpoint) const;
@@ -1425,6 +1431,10 @@ public:
         cachedInnerUsage = 0;
         queuedTx.clear();
     }
+
+    // Make the outputs of the queued transactions visible in view. In the middle of a
+    // reorg they are the parents of some mempool transactions until AddToMempoolForReorg.
+    void AddOutputsToView(CCoinsViewCache& view, int32_t genesisActivationHeight) const;
 };
 
 #endif // MVC_TXMEMPOOL_H

@@ -650,6 +650,17 @@ bool IsGenesisEnabled(const Config& config, int32_t nHeight);
 bool IsGenesisEnabled(const Config& config, const CoinWithScript& coin, int32_t mempoolHeight);
 int GetGenesisActivationHeight(const Config& config);
 
+/** Check if strict transaction version rules are active at the given height. */
+bool IsStrictTxVersionEnabled(const Config &config, int32_t nHeight);
+
+/** Stateless structural check for legacy (nVersion < 10) regular transactions. */
+bool CheckStrictLegacyTxStructure(const CTransaction &tx, std::string &reason);
+
+/** Full UTXO-backed check for legacy (nVersion < 10) regular transactions. */
+bool CheckStrictLegacyTxInputs(const CTransaction &tx,
+                               const CCoinsViewCache &inputs,
+                               std::string &reason);
+
 /**
  * Helper to return the script flags which should be checked for a block with given parent
  */

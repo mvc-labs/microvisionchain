@@ -311,6 +311,7 @@ public:
 std::ostream &operator<<(std::ostream &, const CScript &);
 std::string to_string(const CScript&);
 
+bool IsP2PKH(mvc::span<const uint8_t>);
 bool IsP2SH(mvc::span<const uint8_t>);
 bool IsDSNotification(mvc::span<const uint8_t>);
 bool IsDustReturnScript (mvc::span<const uint8_t> script);

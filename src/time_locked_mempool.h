@@ -21,7 +21,10 @@
 #include <boost/multi_index/mem_fun.hpp>
 #include <boost/multi_index/ordered_index.hpp>
 
+class CoinsDB;
 class CScheduler;
+class CTxMemPool;
+struct DisconnectedBlockTransactions;
 
 namespace MempoolTesting
 {
@@ -86,6 +89,12 @@ class CTimeLockedMempool final
     size_t estimateMemoryUsage() const;
     // Get our max memory limit
     size_t getMaxMemory() const { return mMaxMemory; }
+
+    // Remove transactions made invalid by strict tx version activation: legacy (nVersion < 10)
+    // transactions failing strict P2PKH rules and transactions whose inputs are no longer available
+    void removeInvalidLegacyTxns(const CoinsDB& coinsTip, const CTxMemPool& pool,
+                                 const DisconnectedBlockTransactions& disconnectpool,
+                                 int32_t genesisActivationHeight);
 
     // Load or reload our config
     void loadConfig();

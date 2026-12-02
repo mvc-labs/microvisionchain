@@ -76,6 +76,8 @@ void GlobalConfig::Reset()
     data->blockAssemblerType = mining::DEFAULT_BLOCK_ASSEMBLER_TYPE;
 
     data->genesisActivationHeight = 0;
+    data->strictTxVersionHeight = std::numeric_limits<int32_t>::max();
+    data->strictTxVersionPolicy = true;
 
     data->mMaxConcurrentAsyncTasksPerNode = DEFAULT_NODE_ASYNC_TASKS_LIMIT;
 
@@ -580,6 +582,31 @@ bool GlobalConfig::SetGenesisActivationHeight(int32_t genesisActivationHeightIn,
 
 int32_t GlobalConfig::GetGenesisActivationHeight() const {
     return data->genesisActivationHeight;
+}
+
+bool GlobalConfig::SetStrictTxVersionHeight(int32_t strictTxVersionHeightIn, std::string* err) {
+    if (strictTxVersionHeightIn < 1)
+    {
+        if (err)
+        {
+            *err = "Strict transaction version activation height cannot be configured with a zero or negative value.";
+        }
+        return false;
+    }
+    data->strictTxVersionHeight = strictTxVersionHeightIn;
+    return true;
+}
+
+int32_t GlobalConfig::GetStrictTxVersionHeight() const {
+    return data->strictTxVersionHeight;
+}
+
+void GlobalConfig::SetStrictTxVersionPolicy(bool enable) {
+    data->strictTxVersionPolicy = enable;
+}
+
+bool GlobalConfig::GetStrictTxVersionPolicy() const {
+    return data->strictTxVersionPolicy;
 }
 
 bool GlobalConfig::SetMaxConcurrentAsyncTasksPerNode(

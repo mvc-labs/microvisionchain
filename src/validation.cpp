@@ -34,6 +34,7 @@
 #include "primitives/block.h"
 #include "primitives/transaction.h"
 #include "processing_block_index.h"
+#include "script/interpreter.h"
 #include "script/scriptcache.h"
 #include "script/sigcache.h"
 #include "script/standard.h"
@@ -693,6 +694,57 @@ bool IsGenesisEnabled(const Config &config, const CBlockIndex* pindexPrev) {
     return IsGenesisEnabled(config, pindexPrev->GetHeight() + 1);
 }
 
+bool IsStrictTxVersionEnabled(const Config &config, int32_t nHeight) {
+    if (nHeight == MEMPOOL_HEIGHT) {
+        throw std::runtime_error("A coin with height == MEMPOOL_HEIGHT was passed "
+            "to IsStrictTxVersionEnabled().");
+    }
+
+    return nHeight >= config.GetStrictTxVersionHeight();
+}
+
+bool CheckStrictLegacyTxStructure(const CTransaction &tx, std::string &reason) {
+    if (tx.IsCoinBase() || tx.nVersion >= 10) {
+        return true;
+    }
+    if (tx.nVersion < 1) {
+        reason = "bad-txns-legacy-version-range";
+        return false;
+    }
+    for (const CTxOut &txout : tx.vout) {
+        if (!IsP2PKH(txout.scriptPubKey)) {
+            reason = "bad-txns-legacy-version-non-p2pkh-output";
+            return false;
+        }
+    }
+    for (const CTxIn &txin : tx.vin) {
+        if (!IsStrictLegacyP2PKHScriptSig(txin.scriptSig)) {
+            reason = "bad-txns-legacy-version-non-p2pkh-scriptsig";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool CheckStrictLegacyTxInputs(const CTransaction &tx,
+                               const CCoinsViewCache &inputs,
+                               std::string &reason) {
+    if (tx.IsCoinBase() || tx.nVersion >= 10) {
+        return true;
+    }
+    if (!CheckStrictLegacyTxStructure(tx, reason)) {
+        return false;
+    }
+    for (const CTxIn &txin : tx.vin) {
+        auto coin = inputs.GetCoinWithScript(txin.prevout);
+        if (!coin.has_value() || coin->IsSpent() || !IsP2PKH(coin->GetTxOut().scriptPubKey)) {
+            reason = "bad-txns-legacy-version-non-p2pkh-input";
+            return false;
+        }
+    }
+    return true;
+}
+
 // Used to avoid mempool polluting consensus critical paths if CCoinsViewMempool
 // were somehow broken and returning the wrong scriptPubKeys.
 //
@@ -1084,6 +1136,25 @@ CTxnValResult TxnValidation(
         }
     }
 
+    const int32_t nextHeight = chainActive.Height() + 1;
+    const bool strictConsensusActive = IsStrictTxVersionEnabled(config, nextHeight);
+    if (strictConsensusActive || config.GetStrictTxVersionPolicy())
+    {
+        std::string legacyReason;
+        if (!CheckStrictLegacyTxStructure(tx, legacyReason))
+        {
+            if (strictConsensusActive)
+            {
+                state.DoS(100, false, REJECT_INVALID, legacyReason);
+            }
+            else
+            {
+                state.DoS(0, false, REJECT_NONSTANDARD, legacyReason);
+            }
+            return Result{state, pTxInputData};
+        }
+    }
+
     // Rather not work on nonstandard transactions (unless -testnet/-regtest)
     // We determine if a transaction is standard or not based on assumption that
     // it will be mined in the next block. We accept the fact that it might get mined
@@ -1214,6 +1285,23 @@ CTxnValResult TxnValidation(
         state.DoS(0, false, REJECT_NONSTANDARD,
                  "non-BIP68-final");
         return Result{state, pTxInputData, vCoinsToUncache};
+    }
+
+    if (tx.nVersion < 10 && (strictConsensusActive || config.GetStrictTxVersionPolicy()))
+    {
+        std::string legacyReason;
+        if (!CheckStrictLegacyTxInputs(tx, view, legacyReason))
+        {
+            if (strictConsensusActive)
+            {
+                state.DoS(100, false, REJECT_INVALID, legacyReason);
+            }
+            else
+            {
+                state.DoS(0, false, REJECT_NONSTANDARD, legacyReason);
+            }
+            return Result{state, pTxInputData, vCoinsToUncache};
+        }
     }
 
     // Checking for non-standard outputs as inputs.
@@ -2487,6 +2575,13 @@ bool CheckTxInputs(const CTransaction &tx, CValidationState &state,
         return state.Invalid(false, 0, "", "Inputs unavailable");
     }
 
+    if (!tx.IsCoinBase() && tx.nVersion < 10 && IsStrictTxVersionEnabled(config, nSpendHeight)) {
+        std::string reason;
+        if (!CheckStrictLegacyTxInputs(tx, inputs, reason)) {
+            return state.DoS(100, false, REJECT_INVALID, reason);
+        }
+    }
+
     Amount nValueIn(0);
     Amount nFees(0);
     for (const auto &in : tx.vin) {
@@ -3666,6 +3761,22 @@ static void FinalizeGenesisCrossing(const Config &config, int32_t height, const 
     }
 }
 
+// Only called when connecting a block: dropping back below the activation height relaxes
+// the rules, so nothing in the mempool becomes invalid on disconnect.
+static void FinalizeStrictTxVersionCrossing(const Config &config, int32_t height,
+                                            const DisconnectedBlockTransactions& disconnectpool,
+                                            const CJournalChangeSetPtr& changeSet)
+{
+    if (IsStrictTxVersionEnabled(config, height + 1) &&
+        !IsStrictTxVersionEnabled(config, height))
+    {
+        const int32_t genesisActivationHeight = config.GetGenesisActivationHeight();
+        mempool.RemoveInvalidLegacyTxns(*pcoinsTip, disconnectpool, genesisActivationHeight, changeSet);
+        mempool.getNonFinalPool().removeInvalidLegacyTxns(*pcoinsTip, mempool, disconnectpool, genesisActivationHeight);
+        ClearCache();
+    }
+}
+
 /**
  * Disconnect chainActive's tip.
  * After calling, the mempool will be in an inconsistent state, with
@@ -3965,6 +4076,7 @@ static bool ConnectTip(
     GetMainSignals().BlockConnected2(pindexNew, txNew);
 
     FinalizeGenesisCrossing(config, pindexNew->GetHeight(), changeSet);
+    FinalizeStrictTxVersionCrossing(config, pindexNew->GetHeight(), disconnectpool, changeSet);
 
     return true;
 }

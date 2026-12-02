@@ -124,6 +124,17 @@ uint64_t CScript::GetSigOpCount(const CScript &scriptSig, bool isGenesisEnabled,
     }
 }
 
+bool IsP2PKH(const mvc::span<const uint8_t> script) {
+    // Exact 25-byte pay-to-pubkey-hash CScript:
+    // OP_DUP OP_HASH160 <0x14> <20-byte-hash> OP_EQUALVERIFY OP_CHECKSIG
+    return script.size() == 25 &&
+           script[0] == OP_DUP &&
+           script[1] == OP_HASH160 &&
+           script[2] == 0x14 &&
+           script[23] == OP_EQUALVERIFY &&
+           script[24] == OP_CHECKSIG;
+}
+
 bool IsP2SH(const mvc::span<const uint8_t> script) {
     // Extra-fast test for pay-to-script-hash CScripts:
     return script.size() == 23 && script[0] == OP_HASH160 &&
