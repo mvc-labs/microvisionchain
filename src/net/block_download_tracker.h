@@ -75,6 +75,8 @@ class BlockDownloadTracker
     // Clear out details for the given peer
     void ClearPeer(NodeId node, const CNodeStatePtr& state, bool lastPeer);
 
+    // Get whether any blocks are in flight
+    bool HasBlocksInFlight() const;
     // Get whether the given block is in flight from anyone
     bool IsInFlight(const uint256& hash) const;
     // Get whether the given block is in flight from the given peer

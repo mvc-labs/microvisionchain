@@ -39,6 +39,7 @@ void SetSafeModeLevel(const SafeModeLevel& safeModeLevel);
 SafeModeLevel GetSafeModeLevel();
 
 void SetMiscWarning(const std::string &strWarning);
+std::string GetMiscWarning();
 std::string GetWarnings(const std::string &strFor);
 
 static const bool DEFAULT_TESTSAFEMODE = false;

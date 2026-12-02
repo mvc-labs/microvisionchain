@@ -546,6 +546,8 @@ public:
     unsigned int GetReceiveFloodSize() const;
 
     void WakeMessageHandler();
+    /** Allow the next feeler connection attempt to happen immediately. */
+    void ExpediteFeelerConnection();
 
     // Task pool for executing async node tasks. Task queue size is implicitly
     // limited by maximum allowed connections (DEFAULT_MAX_PEER_CONNECTIONS)
@@ -748,6 +750,8 @@ private:
     std::thread threadOpenConnections;
     std::thread threadOpenNewStreamConnections;
     std::thread threadMessageHandler;
+
+    std::atomic<int64_t> nNextFeelerMicros {0};
 
     std::chrono::milliseconds mDebugP2PTheadStallsThreshold;
 

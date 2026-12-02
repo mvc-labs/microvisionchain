@@ -68,6 +68,10 @@ bool GetNodeStateStats(NodeId nodeid, CNodeStateStats &stats);
 void GetPeerDownloadInfo(const Config& config, const CNodePtr& pnode,
                          bool& canDownloadBlocks, bool& limited,
                          bool& preferredDownload);
+/** Periodic block sync stall check. */
+void CheckBlockSyncStall(const Config& config, CConnman& connman);
+/** Read whether the block sync stall alert is active. */
+void GetBlockSyncStallState(bool& stalled, int64_t& stalledSince);
 /** Increase a node's misbehavior score. */
 void Misbehaving(NodeId nodeid, int howmuch, const std::string &reason);
 

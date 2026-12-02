@@ -131,6 +131,8 @@ void GlobalConfig::Reset()
     data->blockDownloadMaxParallelFetch = DEFAULT_MAX_BLOCK_PARALLEL_FETCH;
     data->allowBlockDownloadFromClient = false;
     data->allowLimitedPeerBlockDownload = true;
+    data->blockSyncStallAlertMinutes = DEFAULT_BLOCK_SYNC_STALL_ALERT_MINUTES;
+    data->blockSyncStallCheckInterval = DEFAULT_BLOCK_SYNC_STALL_CHECK_INTERVAL;
 
     // P2P parameters
     data->p2pHandshakeTimeout = DEFAULT_P2P_HANDSHAKE_TIMEOUT_INTERVAL;
@@ -1443,6 +1445,44 @@ bool GlobalConfig::SetAllowLimitedPeerBlockDownload(bool allow, std::string* err
 bool GlobalConfig::GetAllowLimitedPeerBlockDownload() const
 {
     return data->allowLimitedPeerBlockDownload;
+}
+
+bool GlobalConfig::SetBlockSyncStallAlertMinutes(int64_t minutes, std::string* err)
+{
+    if(minutes < 0)
+    {
+        if(err)
+        {
+            *err = "Block sync stall alert minutes cannot be negative";
+        }
+        return false;
+    }
+    data->blockSyncStallAlertMinutes = minutes;
+    return true;
+}
+
+int64_t GlobalConfig::GetBlockSyncStallAlertMinutes() const
+{
+    return data->blockSyncStallAlertMinutes;
+}
+
+bool GlobalConfig::SetBlockSyncStallCheckInterval(int64_t seconds, std::string* err)
+{
+    if(seconds <= 0)
+    {
+        if(err)
+        {
+            *err = "Block sync stall check interval must be positive";
+        }
+        return false;
+    }
+    data->blockSyncStallCheckInterval = seconds;
+    return true;
+}
+
+int64_t GlobalConfig::GetBlockSyncStallCheckInterval() const
+{
+    return data->blockSyncStallCheckInterval;
 }
 
 // P2P Parameters

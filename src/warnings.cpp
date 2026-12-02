@@ -31,6 +31,11 @@ void SetMiscWarning(const std::string &strWarning) {
     strMiscWarning = strWarning;
 }
 
+std::string GetMiscWarning() {
+    LOCK(cs_warnings);
+    return strMiscWarning;
+}
+
 std::string GetWarnings(const std::string &strFor) {
     std::string strStatusBar;
     std::string strRPC;

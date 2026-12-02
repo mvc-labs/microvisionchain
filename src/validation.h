@@ -177,6 +177,11 @@ static const int64_t DEFAULT_BLOCK_DOWNLOAD_TIMEOUT_PER_PEER = 50; // percent
 
 static const int64_t DEFAULT_MAX_TIP_AGE = 7 * 24 * 60 * 60;
 
+/** Default for -blocksyncstallalert, minutes without block-download progress before alerting */
+static const int64_t DEFAULT_BLOCK_SYNC_STALL_ALERT_MINUTES = 20;
+/** Default for -blocksyncstallcheckinterval, seconds between stall checks */
+static const int64_t DEFAULT_BLOCK_SYNC_STALL_CHECK_INTERVAL = 60;
+
 /** Default for -permitbaremultisig */
 static const bool DEFAULT_PERMIT_BAREMULTISIG = true;
 static const bool DEFAULT_CHECKPOINTS_ENABLED = true;

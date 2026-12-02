@@ -110,6 +110,8 @@ public:
     virtual uint64_t GetBlockDownloadMaxParallelFetch() const = 0;
     virtual bool GetAllowBlockDownloadFromClient() const = 0;
     virtual bool GetAllowLimitedPeerBlockDownload() const = 0;
+    virtual int64_t GetBlockSyncStallAlertMinutes() const = 0;
+    virtual int64_t GetBlockSyncStallCheckInterval() const = 0;
 
     // P2P parameters
     virtual int64_t GetP2PHandshakeTimeout() const = 0;
@@ -240,6 +242,8 @@ public:
     virtual bool SetBlockDownloadMaxParallelFetch(int64_t max, std::string* err = nullptr) = 0;
     virtual bool SetAllowBlockDownloadFromClient(bool allow, std::string* err = nullptr) = 0;
     virtual bool SetAllowLimitedPeerBlockDownload(bool allow, std::string* err = nullptr) = 0;
+    virtual bool SetBlockSyncStallAlertMinutes(int64_t minutes, std::string* err = nullptr) = 0;
+    virtual bool SetBlockSyncStallCheckInterval(int64_t seconds, std::string* err = nullptr) = 0;
 
     // P2P parameters
     virtual bool SetP2PHandshakeTimeout(int64_t timeout, std::string* err = nullptr) = 0;
@@ -528,6 +532,10 @@ public:
     bool GetAllowBlockDownloadFromClient() const override;
     bool SetAllowLimitedPeerBlockDownload(bool allow, std::string* err = nullptr) override;
     bool GetAllowLimitedPeerBlockDownload() const override;
+    bool SetBlockSyncStallAlertMinutes(int64_t minutes, std::string* err = nullptr) override;
+    int64_t GetBlockSyncStallAlertMinutes() const override;
+    bool SetBlockSyncStallCheckInterval(int64_t seconds, std::string* err = nullptr) override;
+    int64_t GetBlockSyncStallCheckInterval() const override;
 
     // P2P parameters
     bool SetP2PHandshakeTimeout(int64_t timeout, std::string* err = nullptr) override;
@@ -721,6 +729,8 @@ private:
         uint64_t blockDownloadMaxParallelFetch;
         bool allowBlockDownloadFromClient;
         bool allowLimitedPeerBlockDownload;
+        int64_t blockSyncStallAlertMinutes;
+        int64_t blockSyncStallCheckInterval;
 
         // P2P parameters
         int64_t p2pHandshakeTimeout;
@@ -1205,6 +1215,10 @@ public:
     bool GetAllowBlockDownloadFromClient() const override { return false; }
     bool SetAllowLimitedPeerBlockDownload(bool allow, std::string* err = nullptr) override { return true; }
     bool GetAllowLimitedPeerBlockDownload() const override { return true; }
+    bool SetBlockSyncStallAlertMinutes(int64_t minutes, std::string* err = nullptr) override { return true; }
+    int64_t GetBlockSyncStallAlertMinutes() const override { return DEFAULT_BLOCK_SYNC_STALL_ALERT_MINUTES; }
+    bool SetBlockSyncStallCheckInterval(int64_t seconds, std::string* err = nullptr) override { return true; }
+    int64_t GetBlockSyncStallCheckInterval() const override { return DEFAULT_BLOCK_SYNC_STALL_CHECK_INTERVAL; }
 
     // P2P parameters
     bool SetP2PHandshakeTimeout(int64_t timeout, std::string* err = nullptr) override { return true; }

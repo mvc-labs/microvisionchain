@@ -42,6 +42,7 @@
 #include "utilstrencodings.h"
 #include "validation.h"
 #include "validationinterface.h"
+#include "warnings.h"
 #include <algorithm>
 #include <boost/range/adaptor/reversed.hpp>
 #include <boost/thread.hpp>
@@ -76,6 +77,13 @@ BlockDownloadTracker blockDownloadTracker {};
 
 /** Number of preferable block download peers. */
 std::atomic<int> nPreferredDownload = 0;
+
+/** Block sync stall episode state, protected by gBlockSyncStallMutex. */
+std::mutex gBlockSyncStallMutex;
+int64_t gBlockSyncStallSince {0};
+int gBlockSyncStallTipHeight {-1};
+bool gBlockSyncStallAlertActive {false};
+std::string gBlockSyncStallMessage;
 
 /** Relay map, protected by cs_main. */
 typedef std::map<uint256, CTransactionRef> MapRelay;
@@ -567,6 +575,144 @@ private:
 };
 
 } // namespace
+
+void GetBlockSyncStallState(bool& stalled, int64_t& stalledSince) {
+    std::lock_guard<std::mutex> lock { gBlockSyncStallMutex };
+    stalled = gBlockSyncStallAlertActive;
+    stalledSince = gBlockSyncStallAlertActive ? gBlockSyncStallSince : 0;
+}
+
+void CheckBlockSyncStall(const Config& config, CConnman& connman) {
+    const int64_t alertMinutes { config.GetBlockSyncStallAlertMinutes() };
+    if(alertMinutes == 0) {
+        return;
+    }
+
+    int bestHeaderHeight {0};
+    int tipHeight {0};
+    CBlockLocator locator;
+    {
+        LOCK(cs_main);
+        bestHeaderHeight = mapBlockIndex.GetBestHeader().GetHeight();
+        tipHeight = chainActive.Height();
+        locator = chainActive.GetLocator(chainActive.Tip());
+    }
+
+    const bool condition { bestHeaderHeight > tipHeight && !blockDownloadTracker.HasBlocksInFlight() };
+    const int64_t now { GetTime() };
+    bool fireAlert {false};
+    std::string alertMessage;
+    std::string recoveredMessage;
+    {
+        std::lock_guard<std::mutex> lock { gBlockSyncStallMutex };
+        if(gBlockSyncStallTipHeight != tipHeight)
+        {
+            if(gBlockSyncStallAlertActive)
+            {
+                recoveredMessage = gBlockSyncStallMessage;
+            }
+            gBlockSyncStallTipHeight = tipHeight;
+            gBlockSyncStallSince = 0;
+            gBlockSyncStallAlertActive = false;
+            gBlockSyncStallMessage.clear();
+        }
+
+        if(!condition)
+        {
+            if(gBlockSyncStallAlertActive)
+            {
+                recoveredMessage = gBlockSyncStallMessage;
+            }
+            gBlockSyncStallSince = 0;
+            gBlockSyncStallAlertActive = false;
+            gBlockSyncStallMessage.clear();
+        }
+        else
+        {
+            if(gBlockSyncStallSince == 0)
+            {
+                gBlockSyncStallSince = now;
+            }
+            if(!gBlockSyncStallAlertActive && now - gBlockSyncStallSince >= alertMinutes * 60)
+            {
+                gBlockSyncStallAlertActive = true;
+                gBlockSyncStallMessage = strprintf("Block sync stalled: best header %d, tip %d",
+                    bestHeaderHeight, tipHeight);
+                alertMessage = gBlockSyncStallMessage;
+                fireAlert = true;
+            }
+        }
+    }
+
+    if(!recoveredMessage.empty())
+    {
+        LogPrintf("Block sync stall recovered: best header %d, tip %d\n", bestHeaderHeight, tipHeight);
+        if(GetMiscWarning() == recoveredMessage)
+        {
+            SetMiscWarning("");
+        }
+        return;
+    }
+
+    if(!fireAlert)
+    {
+        return;
+    }
+
+    const bool withinLimitedWindow { bestHeaderHeight - tipHeight <= LIMITED_PEER_BLOCK_WINDOW };
+    int peerCount {0};
+    int canSupply {0};
+    int notConnectedForBlocks {0};
+    int limitedOutsideWindow {0};
+    int limitedDownloadDisabled {0};
+    std::vector<CNodePtr> rescuePeers;
+    connman.ForEachNode([&](const CNodePtr& pnode) {
+        ++peerCount;
+        if(pnode->fSuccessfullyConnected && !pnode->fDisconnect)
+        {
+            rescuePeers.push_back(pnode);
+        }
+        if(CanRequestBlocksFromPeer(config, pnode))
+        {
+            ++canSupply;
+        }
+        else if(pnode->fClient && !config.GetAllowLimitedPeerBlockDownload())
+        {
+            ++limitedDownloadDisabled;
+        }
+        else if(IsLimitedDownloadPeer(config, pnode))
+        {
+            if(withinLimitedWindow)
+            {
+                ++canSupply;
+            }
+            else
+            {
+                ++limitedOutsideWindow;
+            }
+        }
+        else
+        {
+            ++notConnectedForBlocks;
+        }
+    });
+
+    int getheadersSent {0};
+    for(const CNodePtr& pnode : rescuePeers)
+    {
+        connman.PushMessage(pnode,
+            CNetMsgMaker(pnode->GetSendVersion()).Make(NetMsgType::GETHEADERS, locator, uint256()));
+        ++getheadersSent;
+    }
+    connman.ExpediteFeelerConnection();
+
+    LogPrintf("%s: peers=%d can_supply=%d not_connected_for_blocks=%d "
+              "limited_outside_window=%d limited_download_disabled=%d rescue_getheaders_sent=%d\n",
+        alertMessage, peerCount, canSupply, notConnectedForBlocks,
+        limitedOutsideWindow, limitedDownloadDisabled, getheadersSent);
+    SetMiscWarning(alertMessage);
+    AlertNotify(alertMessage);
+}
 
 void GetPeerDownloadInfo(const Config& config, const CNodePtr& pnode,
                          bool& canDownloadBlocks, bool& limited, bool& preferredDownload) {

@@ -18,6 +18,7 @@
 #include "core_io.h"
 #include "hash.h"
 #include "policy/policy.h"
+#include "net/net_processing.h"
 #include "primitives/transaction.h"
 #include "rpc/http_protocol.h"
 #include "rpc/server.h"
@@ -1869,6 +1870,8 @@ UniValue getblockchaininfo(const Config &config,
             "to pruning\n"
             "  \"stricttxversionheight\": xxxxxx, (numeric) activation height for "
             "strict transaction version rules\n"
+            "  \"sync_stalled\": true|false, (boolean) whether block sync is currently stalled\n"
+            "  \"stalled_since\": xxxxxx,   (numeric) unix time when the current stall started, or 0\n"
             "  \"pruneheight\": xxxxxx,    (numeric) lowest-height complete "
             "block stored\n"
             "  \"softforks\": [            (array) status of softforks in "
@@ -1905,6 +1908,11 @@ UniValue getblockchaininfo(const Config &config,
     obj.push_back(Pair("chainwork", tip->GetChainWork().GetHex()));
     obj.push_back(Pair("pruned", fPruneMode));
     obj.push_back(Pair("stricttxversionheight", config.GetStrictTxVersionHeight()));
+    bool syncStalled {false};
+    int64_t stalledSince {0};
+    GetBlockSyncStallState(syncStalled, stalledSince);
+    obj.push_back(Pair("sync_stalled", syncStalled));
+    obj.push_back(Pair("stalled_since", stalledSince));
 
     const Consensus::Params &consensusParams =
         config.GetChainParams().GetConsensus();

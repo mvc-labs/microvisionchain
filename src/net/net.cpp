@@ -17,6 +17,7 @@
 #include "crypto/sha256.h"
 #include "hash.h"
 #include "net/netbase.h"
+#include "net/net_processing.h"
 #include "primitives/transaction.h"
 #include "scheduler.h"
 #include "taskcancellation.h"
@@ -1755,6 +1756,10 @@ void CConnman::ProcessOneShot() {
     }
 }
 
+void CConnman::ExpediteFeelerConnection() {
+    nNextFeelerMicros.store(0);
+}
+
 void CConnman::ThreadOpenConnections() {
     // Connect to specific addresses
     if (gArgs.IsArgSet("-connect") && gArgs.GetArgs("-connect").size() > 0) {
@@ -1781,8 +1786,7 @@ void CConnman::ThreadOpenConnections() {
     int64_t nStart = GetTime();
 
     // Minimum time before next feeler connection (in microseconds).
-    int64_t nNextFeeler =
-        PoissonNextSend(nStart * 1000 * 1000, FEELER_INTERVAL);
+    nNextFeelerMicros.store(PoissonNextSend(nStart * 1000 * 1000, FEELER_INTERVAL));
     while (!interruptNet) {
         ProcessOneShot();
 
@@ -1856,8 +1860,8 @@ void CConnman::ThreadOpenConnections() {
         if (nOutbound >= nMaxOutbound) {
             // The current time right now (in microseconds).
             int64_t nTime = GetTimeMicros();
-            if (nTime > nNextFeeler) {
-                nNextFeeler = PoissonNextSend(nTime, FEELER_INTERVAL);
+            if (nTime > nNextFeelerMicros.load()) {
+                nNextFeelerMicros.store(PoissonNextSend(nTime, FEELER_INTERVAL));
                 fFeeler = true;
             } else {
                 continue;
@@ -2601,6 +2605,10 @@ bool CConnman::Start(CScheduler &scheduler, std::string &strNodeError,
     // Schedule average bandwidth measurements
     scheduler.scheduleEvery(std::bind(&CConnman::PeerAvgBandwithCalc, this),
                             PEER_AVG_BANDWIDTH_CALC_FREQUENCY_SECS * 1000);
+
+    // Schedule block sync stall detection
+    scheduler.scheduleEvery(std::bind(&CheckBlockSyncStall, std::cref(*config), std::ref(*this)),
+                            config->GetBlockSyncStallCheckInterval() * 1000);
 
     return true;
 }

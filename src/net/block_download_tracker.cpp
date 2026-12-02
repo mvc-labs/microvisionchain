@@ -215,6 +215,13 @@ void BlockDownloadTracker::ClearPeer(NodeId node, const CNodeStatePtr& state, bo
     }
 }
 
+// Get whether any blocks are in flight
+bool BlockDownloadTracker::HasBlocksInFlight() const
+{
+    std::lock_guard lock { mMtx };
+    return !mMapBlocksInFlight.empty();
+}
+
 // Get whether the given block is in flight from anyone
 bool BlockDownloadTracker::IsInFlight(const uint256& hash) const
 {

@@ -575,8 +575,14 @@ std::string HelpMessage(HelpMessageMode mode, const Config& config) {
                         "Use only with trusted addnode/whitelisted peers; see also -allowlimitedpeerblockdownload (default: %d)"), false));
         strUsage += HelpMessageOpt("-allowlimitedpeerblockdownload",
             strprintf(_("Allow download of recent blocks from peers that do not advertise NODE_NETWORK (default: %d)"), true));
+        strUsage += HelpMessageOpt("-blocksyncstallcheckinterval=<n>",
+            strprintf("Number of seconds between block sync stall checks (default: %u)",
+                      DEFAULT_BLOCK_SYNC_STALL_CHECK_INTERVAL));
     }
 
+    strUsage += HelpMessageOpt("-blocksyncstallalert=<n>",
+        strprintf(_("Alert and attempt recovery when block sync is stalled for this many minutes; 0 disables (default: %u)"),
+                  DEFAULT_BLOCK_SYNC_STALL_ALERT_MINUTES));
     strUsage += HelpMessageOpt(
         "-broadcastdelay=<n>",
         strprintf(
@@ -2397,6 +2403,12 @@ bool AppInitParameterInteraction(ConfigInit &config) {
         return InitError(err);
     }
     if(std::string err; !config.SetAllowLimitedPeerBlockDownload(gArgs.GetBoolArg("-allowlimitedpeerblockdownload", true), &err)) {
+        return InitError(err);
+    }
+    if(std::string err; !config.SetBlockSyncStallAlertMinutes(gArgs.GetArg("-blocksyncstallalert", DEFAULT_BLOCK_SYNC_STALL_ALERT_MINUTES), &err)) {
+        return InitError(err);
+    }
+    if(std::string err; !config.SetBlockSyncStallCheckInterval(gArgs.GetArg("-blocksyncstallcheckinterval", DEFAULT_BLOCK_SYNC_STALL_CHECK_INTERVAL), &err)) {
         return InitError(err);
     }
     if(std::string err; !config.SetBlockStallingMinDownloadSpeed(gArgs.GetArg("-blockstallingmindownloadspeed", DEFAULT_MIN_BLOCK_STALLING_RATE), &err)) {
