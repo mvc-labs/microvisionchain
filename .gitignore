@@ -97,6 +97,7 @@ Makefile.am.user
 
 # Unit-tests
 Makefile.test
+/src/test/test_mvc
 mvc-qt_test
 junit_results.xml
 
@@ -120,6 +121,7 @@ fuzz.coverage/
 coverage_percent.txt
 /cov_tool_wrapper.sh
 qa-assets/
+/test/legacy/bin/
 
 linux-coverage-build
 linux-build

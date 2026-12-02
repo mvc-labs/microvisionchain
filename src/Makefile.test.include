@@ -1,0 +1,55 @@
+# Copyright (c) 2026 The MVC developers
+# Distributed under the MIT software license, see the accompanying
+# file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
+TESTS += test/test_mvc
+noinst_PROGRAMS += test/test_mvc
+TEST_SRCDIR = test
+TEST_BINARY = test/test_mvc$(EXEEXT)
+
+MVC_TESTS = \
+  test/test_mvc.cpp \
+  test/test_mvc.h \
+  test/strict_tx_version_tests.cpp \
+  test/chainparams_regtest_tests.cpp
+
+test_test_mvc_SOURCES = $(MVC_TESTS)
+test_test_mvc_CPPFLAGS = $(AM_CPPFLAGS) $(MVC_INCLUDES) -I$(builddir)/test/ $(TESTDEFS) $(EVENT_CFLAGS)
+test_test_mvc_CXXFLAGS = $(AM_CXXFLAGS) $(PIE_FLAGS)
+test_test_mvc_LDFLAGS = $(RELDFLAGS) $(AM_LDFLAGS) $(LIBTOOL_APP_LDFLAGS)
+
+test_test_mvc_LDADD = \
+  $(LIBMVC_SERVER) \
+  $(LIBMVC_CLI) \
+  $(LIBMVC_COMMON) \
+  $(LIBUNIVALUE) \
+  $(LIBMVC_UTIL) \
+  $(LIBMVC_WALLET) \
+  $(LIBMVC_ZMQ) \
+  $(LIBMVC_CONSENSUS) \
+  $(LIBMVC_CRYPTO) \
+  $(LIBLEVELDB) \
+  $(LIBLEVELDB_SSE42) \
+  $(LIBMEMENV) \
+  $(LIBSECP256K1)
+
+test_test_mvc_LDADD += \
+  $(BOOST_LIBS) \
+  $(BOOST_UNIT_TEST_FRAMEWORK_LIB) \
+  $(BDB_LIBS) \
+  $(OPENSSL_LIBS) \
+  $(MINIUPNPC_LIBS) \
+  $(EVENT_PTHREADS_LIBS) \
+  $(EVENT_LIBS) \
+  $(ZMQ_LIBS) \
+  $(AIO_LIBS)
+
+mvc_test: $(TEST_BINARY)
+
+mvc_test_check: $(TEST_BINARY) FORCE
+	$(MAKE) check-TESTS TESTS=$^
+
+.PHONY: FORCE
+FORCE:
+
+CLEANFILES += test/*.gcda test/*.gcno

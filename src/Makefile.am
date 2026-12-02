@@ -672,6 +672,10 @@ endif
 	@test -f $(PROTOC)
 	$(AM_V_GEN) $(PROTOC) --cpp_out=$(@D) --proto_path=$(<D) $<
 
+if ENABLE_TESTS
+include Makefile.test.include
+endif
+
 if EMBEDDED_LEVELDB
 include Makefile.leveldb.include
 endif

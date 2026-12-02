@@ -87,7 +87,6 @@ AC_PATH_PROG(GENHTML, genhtml)
 AC_PATH_PROG([GIT], [git])
 AC_PATH_PROG(CCACHE,ccache)
 AC_PATH_PROG(XGETTEXT,xgettext)
-AC_PATH_PROG(HEXDUMP,hexdump)
 AC_PATH_TOOL(READELF, readelf)
 AC_PATH_TOOL(CPPFILT, c++filt)
 AC_PATH_TOOL(OBJCOPY, objcopy)
@@ -118,6 +117,12 @@ AC_ARG_ENABLE([upnp-default],
   [if UPNP is enabled, turn it on at startup (default is no)])],
   [use_upnp_default=$enableval],
   [use_upnp_default=no])
+
+AC_ARG_ENABLE(tests,
+  [AS_HELP_STRING([--enable-tests],
+  [compile unit tests (default is no)])],
+  [use_tests=$enableval],
+  [use_tests=no])
 
 
 AC_ARG_ENABLE([hardening],
@@ -787,7 +792,7 @@ if test x$use_upnp != xno; then
   )
 fi
 
-if test x$build_mvc_utils$build_mvcd = xnonono; then
+if test x$build_mvc_utils$build_mvcd$use_tests = xnononono; then
     use_boost=no
 else
     use_boost=yes
@@ -835,6 +840,33 @@ fi
 if test x$use_reduce_exports = xyes; then
     CXXFLAGS="$CXXFLAGS $RE_CXXFLAGS"
     AX_CHECK_LINK_FLAG([[-Wl,--exclude-libs,ALL]], [RELDFLAGS="-Wl,--exclude-libs,ALL"])
+fi
+
+if test x$use_tests = xyes; then
+
+  if test x$use_boost = xyes; then
+
+  AX_BOOST_UNIT_TEST_FRAMEWORK
+
+  dnl Determine if -DBOOST_TEST_DYN_LINK is needed
+  AC_MSG_CHECKING([for dynamic linked boost test])
+  TEMP_LIBS="$LIBS"
+  LIBS="$LIBS $BOOST_LDFLAGS $BOOST_UNIT_TEST_FRAMEWORK_LIB"
+  TEMP_CPPFLAGS="$CPPFLAGS"
+  CPPFLAGS="$CPPFLAGS $BOOST_CPPFLAGS"
+  AC_LINK_IFELSE([AC_LANG_SOURCE([
+       #define BOOST_TEST_DYN_LINK
+       #define BOOST_TEST_MAIN
+        #include <boost/test/unit_test.hpp>
+
+       ])],
+    [AC_MSG_RESULT(yes)]
+    [TESTDEFS="$TESTDEFS -DBOOST_TEST_DYN_LINK"],
+    [AC_MSG_RESULT(no)])
+  LIBS="$TEMP_LIBS"
+  CPPFLAGS="$TEMP_CPPFLAGS"
+
+  fi
 fi
 
 if test x$use_boost = xyes; then
@@ -939,7 +971,7 @@ if test x$use_pkgconfig = xyes; then
       PKG_CHECK_MODULES([CRYPTO], [libcrypto],,[AC_MSG_ERROR(libcrypto  not found.)])
       OPENSSL_LIBS="$SSL_LIBS $CRYPTO_LIBS"
 
-      if test x$build_mvc_utils$build_mvcd != xnono; then
+      if test x$build_mvc_utils$build_mvcd$use_tests != xnononono; then
         PKG_CHECK_MODULES([EVENT], [libevent],, [AC_MSG_ERROR(libevent not found.)])
         if test x$TARGET_OS != xwindows; then
           PKG_CHECK_MODULES([EVENT_PTHREADS], [libevent_pthreads],, [AC_MSG_ERROR(libevent_pthreads not found.)])
@@ -965,7 +997,7 @@ else
   AC_CHECK_LIB([ssl],         [main],SSL_LIBS=-lssl, AC_MSG_ERROR(libssl not found.))
   OPENSSL_LIBS="$SSL_LIBS $CRYPTO_LIBS"
 
-  if test x$build_mvc_utils$build_mvcd != xnono; then
+  if test x$build_mvc_utils$build_mvcd$use_tests != xnononono; then
     AC_CHECK_HEADER([event2/event.h],, AC_MSG_ERROR(libevent headers missing),)
     AC_CHECK_LIB([event],[main],EVENT_LIBS=-levent,AC_MSG_ERROR(libevent missing))
     if test x$TARGET_OS != xwindows; then
@@ -1008,7 +1040,7 @@ dnl univalue check
 
 need_bundled_univalue=yes
 
-if test x$build_mvc_utils$build_mvcd = xnono; then
+if test x$build_mvc_utils$build_mvcd$use_tests = xnononono; then
   need_bundled_univalue=no
 else
 
@@ -1128,6 +1160,15 @@ fi
 
 AM_CONDITIONAL([ENABLE_ZMQ], [test "x$use_zmq" = "xyes"])
 
+AC_MSG_CHECKING([whether to build test_mvc])
+if test x$use_tests = xyes; then
+  AC_MSG_RESULT([yes])
+  BUILD_TEST="yes"
+else
+  AC_MSG_RESULT([no])
+  BUILD_TEST=""
+fi
+
 AC_MSG_CHECKING([whether to reduce exports])
 if test x$use_reduce_exports = xyes; then
   AC_MSG_RESULT([yes])
@@ -1135,8 +1176,8 @@ else
   AC_MSG_RESULT([no])
 fi
 
-if test x$build_mvc_utils$build_mvc_libs$build_mvcd = xnonono; then
-  AC_MSG_ERROR([No targets! Please specify at least one of: --with-utils --with-libs --with-daemon])
+if test x$build_mvc_utils$build_mvc_libs$build_mvcd$use_tests = xnononono; then
+  AC_MSG_ERROR([No targets! Please specify at least one of: --with-utils --with-libs --with-daemon or --enable-tests])
 fi
 
 AM_CONDITIONAL([TARGET_DARWIN], [test x$TARGET_OS = xdarwin])
@@ -1254,6 +1295,7 @@ echo "Options used to compile and link:"
 echo "  prod build    = $enable_prod_build"
 echo "  with wallet   = $enable_wallet"
 echo "  with zmq      = $use_zmq"
+echo "  with test     = $use_tests"
 echo "  with upnp     = $use_upnp"
 echo "  use asm       = $use_asm"
 echo "  debug enabled = $enable_debug"
