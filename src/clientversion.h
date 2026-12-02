@@ -1,5 +1,5 @@
 // Copyright (c) 2012-2022 The Bitcoin Core developers
-// Copyright (c) 2021-2024 The MVC developers
+// Copyright (c) 2021-2026 The MVC developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -17,8 +17,8 @@
 //! These need to be macros, as clientversion.cpp's and mvc*-res.rc's voodoo
 //! requires it
 #define CLIENT_VERSION_MAJOR 0
-#define CLIENT_VERSION_MINOR 2
-#define CLIENT_VERSION_REVISION 1
+#define CLIENT_VERSION_MINOR 3
+#define CLIENT_VERSION_REVISION 0
 #define CLIENT_VERSION_BUILD 0
 
 //! Set to true for release, false for prerelease or test build
@@ -28,7 +28,7 @@
  * Copyright year (2009-this)
  * Todo: update this when changing our copyright comments in the source
  */
-#define COPYRIGHT_YEAR 2021
+#define COPYRIGHT_YEAR 2026
 
 #endif // HAVE_CONFIG_H
 

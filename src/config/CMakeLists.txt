@@ -1,4 +1,4 @@
-# Copyright (c) 2021-2023 The MVC developers
+# Copyright (c) 2021-2026 The MVC developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -13,8 +13,8 @@ set(PACKAGE_NAME "MicroVisionChain")
 
 # Version
 set(CLIENT_VERSION_MAJOR 0)
-set(CLIENT_VERSION_MINOR 2)
-set(CLIENT_VERSION_REVISION 1)
+set(CLIENT_VERSION_MINOR 3)
+set(CLIENT_VERSION_REVISION 0)
 set(CLIENT_VERSION_BUILD 0)
 
 if(ENABLE_PROD_BUILD)
