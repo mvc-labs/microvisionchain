@@ -1524,6 +1524,67 @@ static void ApplyStats(CCoinsStats &stats, CHashWriter &ss, const uint256 &hash,
     ss << VARINT(0);
 }
 
+
+struct CanonicalUTXOStats {
+    uint256 hashBlock;
+    int32_t nHeight{0};
+    uint256 canonicalHash;
+    uint64_t nTransactionOutputs{0};
+    uint64_t nExcludedBlackHoleOutputs{0};
+    Amount nTotalAmount{0};
+    uint64_t nDiskSize{0};
+};
+
+//! Calculate the canonical UTXO-set hash. Caller must not hold cs_main.
+static bool GetCanonicalUTXOStats(CoinsDB& coinsTip, CanonicalUTXOStats &stats) {
+    std::unique_ptr<CCoinsViewDBCursor> pcursor(coinsTip.Cursor());
+    stats.hashBlock = pcursor->GetBestBlock();
+    stats.nHeight = mapBlockIndex.Get(stats.hashBlock)->GetHeight();
+
+    static constexpr char tag[] = "MVC-UTXO-CANONICAL-V1";
+    static_assert(sizeof(tag) - 1 == 21);
+    CHashWriter ss(SER_GETHASH, 0);
+    ss.write(tag, sizeof(tag) - 1);
+
+    while (pcursor->Valid()) {
+        boost::this_thread::interruption_point();
+        COutPoint key;
+        CoinWithScript coin;
+        if (!pcursor->GetKey(key) || !pcursor->GetValue(coin)) {
+            return error("%s: unable to read value", __func__);
+        }
+
+        const CTxOut& out { coin.GetTxOut() };
+        if(out.scriptPubKey.IsBlackHoleAddress())
+        {
+            ++stats.nExcludedBlackHoleOutputs;
+        }
+        else
+        {
+            const uint32_t n { key.GetN() };
+            const uint32_t heightAndCoinbase {
+                static_cast<uint32_t>((coin.GetHeight() << 1) | (coin.IsCoinBase() ? 1 : 0)) };
+            const int64_t amount { out.nValue.GetSatoshis() };
+            uint64_t scriptSize { out.scriptPubKey.size() };
+            ss << key.GetTxId();
+            ss << n;
+            ss << heightAndCoinbase;
+            ss << amount;
+            ss << COMPACTSIZE(scriptSize);
+            if(scriptSize > 0)
+            {
+                ss.write(reinterpret_cast<const char*>(out.scriptPubKey.data()), scriptSize);
+            }
+            ++stats.nTransactionOutputs;
+            stats.nTotalAmount += out.nValue;
+        }
+        pcursor->Next();
+    }
+    stats.canonicalHash = ss.GetHash();
+    stats.nDiskSize = coinsTip.EstimateSize();
+    return true;
+}
+
 //! Calculate statistics about the unspent transaction output set
 static bool GetUTXOStats(CoinsDB& coinsTip, CCoinsStats &stats) {
     std::unique_ptr<CCoinsViewDBCursor> pcursor(coinsTip.Cursor());
@@ -1627,11 +1688,13 @@ UniValue pruneblockchain(const Config &config, const JSONRPCRequest &request) {
 }
 
 UniValue gettxoutsetinfo(const Config &config, const JSONRPCRequest &request) {
-    if (request.fHelp || request.params.size() != 0) {
+    if (request.fHelp || request.params.size() > 1) {
         throw std::runtime_error(
-            "gettxoutsetinfo\n"
+            "gettxoutsetinfo ( \"hash_type\" )\n"
             "\nReturns statistics about the unspent transaction output set.\n"
             "Note this call may take some time.\n"
+            "\nArguments:\n"
+            "1. \"hash_type\"       (string, optional) \"legacy\" (default) or \"canonical_v1\"\n"
             "\nResult:\n"
             "{\n"
             "  \"height\":n,     (numeric) The current block height (index)\n"
@@ -1652,9 +1715,33 @@ UniValue gettxoutsetinfo(const Config &config, const JSONRPCRequest &request) {
     }
 
     UniValue ret(UniValue::VOBJ);
+    const std::string hashType {
+        request.params.size() > 0 ? request.params[0].get_str() : "legacy" };
+    if(hashType != "legacy" && hashType != "canonical_v1")
+    {
+        throw JSONRPCError(RPC_INVALID_PARAMETER, "hash_type must be legacy or canonical_v1");
+    }
+
+    FlushStateToDisk();
+    if(hashType == "canonical_v1")
+    {
+        CanonicalUTXOStats stats;
+        if(!GetCanonicalUTXOStats(*pcoinsTip, stats))
+        {
+            throw JSONRPCError(RPC_INTERNAL_ERROR, "Unable to read UTXO set");
+        }
+        ret.push_back(Pair("height", int64_t(stats.nHeight)));
+        ret.push_back(Pair("bestblock", stats.hashBlock.GetHex()));
+        ret.push_back(Pair("hash_type", "canonical_v1"));
+        ret.push_back(Pair("canonical_hash", stats.canonicalHash.GetHex()));
+        ret.push_back(Pair("txouts", int64_t(stats.nTransactionOutputs)));
+        ret.push_back(Pair("excluded_blackhole_txouts", int64_t(stats.nExcludedBlackHoleOutputs)));
+        ret.push_back(Pair("total_amount", ValueFromAmount(stats.nTotalAmount)));
+        ret.push_back(Pair("disk_size", stats.nDiskSize));
+        return ret;
+    }
 
     CCoinsStats stats;
-    FlushStateToDisk();
     if (GetUTXOStats(*pcoinsTip, stats)) {
         ret.push_back(Pair("height", int64_t(stats.nHeight)));
         ret.push_back(Pair("bestblock", stats.hashBlock.GetHex()));
@@ -2369,14 +2456,14 @@ UniValue getchaintxstats(const Config &config, const JSONRPCRequest &request) {
         pindex->GetAncestor(pindex->GetHeight() - blockcount);
     int nTimeDiff =
         pindex->GetMedianTimePast() - pindexPast->GetMedianTimePast();
-    int nTxDiff = pindex->GetChainTx() - pindexPast->GetChainTx();
+    uint64_t nTxDiff = pindex->GetChainTx() - pindexPast->GetChainTx();
 
     UniValue ret(UniValue::VOBJ);
     ret.push_back(Pair("time", pindex->GetBlockTime()));
     ret.push_back(Pair("txcount", int64_t(pindex->GetChainTx())));
     ret.push_back(Pair("window_block_count", blockcount));
     if (blockcount > 0) {
-        ret.push_back(Pair("window_tx_count", nTxDiff));
+        ret.push_back(Pair("window_tx_count", uint64_t(nTxDiff)));
         ret.push_back(Pair("window_interval", nTimeDiff));
         if (nTimeDiff > 0) {
             ret.push_back(Pair("txrate", double(nTxDiff) / nTimeDiff));
