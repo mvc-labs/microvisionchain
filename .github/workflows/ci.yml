@@ -22,7 +22,6 @@ jobs:
           docker run --rm -v "$PWD:/work" -w /work ubuntu:20.04 bash -lc '
             set -e
             export DEBIAN_FRONTEND=noninteractive
-            git config --global --add safe.directory /work
             apt-get update
             apt-get install -y \
               ca-certificates \
@@ -43,6 +42,7 @@ jobs:
               libboost-thread-dev \
               libdb5.3++-dev \
               libzmq3-dev
+            git config --global --add safe.directory /work
             ./autogen.sh
             ./configure --without-gui --without-miniupnpc --enable-tests
             make -j"$(nproc)"

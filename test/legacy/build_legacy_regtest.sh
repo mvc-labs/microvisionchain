@@ -56,8 +56,10 @@ build_one() {
     fi
     CPPFLAGS="$CONFIGURE_CPPFLAGS" LDFLAGS="$CONFIGURE_LDFLAGS" \
         ./configure --without-gui --disable-tests --disable-bench --without-miniupnpc $BOOST_ARGS
-    jobs=8
-    command -v nproc >/dev/null 2>&1 && jobs=$(nproc)
+    jobs=4
+    if command -v nproc >/dev/null 2>&1 && [ "$(nproc)" -lt "$jobs" ]; then
+        jobs=$(nproc)
+    fi
     make -j"$jobs" src/mvcd src/mvc-cli \
         CXXFLAGS="-g -O2 -Wall -Wextra -Wformat -Wvla -Wformat-security -Wno-unused-parameter $compat_cxxflags"
 
