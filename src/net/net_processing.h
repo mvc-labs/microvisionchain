@@ -65,6 +65,9 @@ void RelayTransaction(const CTransaction &tx, CConnman &connman);
 
 /** Get statistics from node state */
 bool GetNodeStateStats(NodeId nodeid, CNodeStateStats &stats);
+void GetPeerDownloadInfo(const Config& config, const CNodePtr& pnode,
+                         bool& canDownloadBlocks, bool& limited,
+                         bool& preferredDownload);
 /** Increase a node's misbehavior score. */
 void Misbehaving(NodeId nodeid, int howmuch, const std::string &reason);
 

@@ -378,6 +378,8 @@ enum ServiceFlags : uint64_t {
     // It is currently set by all MicroVisionChain nodes, and is unset by SPV clients
     // or other peers that just want network services but don't provide them.
     NODE_NETWORK = (1 << 0),
+    // NODE_NETWORK_LIMITED means the node can serve only recent blocks (BIP159).
+    NODE_NETWORK_LIMITED = (1 << 10),
     // NODE_GETUTXO means the node is capable of responding to the getutxo
     // protocol request. MicroVisionChain does not support this but a patch set
     // called MVC XT does. See BIP 64 for details on how this is

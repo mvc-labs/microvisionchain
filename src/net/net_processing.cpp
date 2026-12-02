@@ -105,6 +105,14 @@ bool CanRequestBlocksFromPeer(const Config& config, const CNodePtr& pnode)
          (pnode->fAddnode || pnode->fWhitelisted));
 }
 
+static constexpr int64_t LIMITED_PEER_BLOCK_WINDOW = MIN_BLOCKS_TO_KEEP - 6;
+
+bool IsLimitedDownloadPeer(const Config& config, const CNodePtr& pnode)
+{
+    return pnode->fClient && !CanRequestBlocksFromPeer(config, pnode) &&
+        config.GetAllowLimitedPeerBlockDownload() && !pnode->fOneShot && !pnode->fFeeler;
+}
+
 void UpdatePreferredDownload(const Config& config, const CNodePtr& pnode) {
     // Try to obtain an access to the node's state data.
     const CNodeStateRef stateRef { GetState(pnode->GetId()) };
@@ -338,7 +346,8 @@ static void FindNextBlocksToDownload(
     NodeId& nodeStaller,
     const Consensus::Params& consensusParams,
     const CNodeStatePtr& state,
-    CConnman& connman)
+    CConnman& connman,
+    int32_t nLimitedWindow = -1)
 {
     if (count == 0) {
         return;
@@ -363,6 +372,9 @@ static void FindNextBlocksToDownload(
         return;
     }
 
+    const int32_t minHeight = nLimitedWindow >= 0 ?
+        state->pindexBestKnownBlock->GetHeight() - nLimitedWindow : 0;
+
     if (state->pindexLastCommonBlock == nullptr) {
         // Bootstrap quickly by guessing a parent of our best tip is the forking
         // point. Guessing wrong in either direction is not a problem.
@@ -375,6 +387,9 @@ static void FindNextBlocksToDownload(
     state->pindexLastCommonBlock = LastCommonAncestor(
         state->pindexLastCommonBlock, state->pindexBestKnownBlock);
     if (state->pindexLastCommonBlock == state->pindexBestKnownBlock) {
+        return;
+    }
+    if (state->pindexLastCommonBlock->GetHeight() + 1 < minHeight) {
         return;
     }
 
@@ -552,6 +567,23 @@ private:
 };
 
 } // namespace
+
+void GetPeerDownloadInfo(const Config& config, const CNodePtr& pnode,
+                         bool& canDownloadBlocks, bool& limited, bool& preferredDownload) {
+    limited = !(pnode->nServices & NODE_NETWORK);
+    preferredDownload = false;
+    {
+        const CNodeStateRef stateRef { GetState(pnode->GetId()) };
+        if (const CNodeStatePtr& state { stateRef.get() }) {
+            preferredDownload = state->fPreferredDownload;
+        }
+    }
+    LOCK(cs_main);
+    const bool withinWindow =
+        mapBlockIndex.GetBestHeader().GetHeight() - chainActive.Height() <= LIMITED_PEER_BLOCK_WINDOW;
+    canDownloadBlocks = CanRequestBlocksFromPeer(config, pnode) ||
+        (IsLimitedDownloadPeer(config, pnode) && withinWindow);
+}
 
 // Forward declarion of ProcessMessage
 static bool ProcessMessage(const Config& config, const CNodePtr& pfrom, const std::string& strCommand,
@@ -1974,7 +2006,7 @@ static bool ProcessAddrMessage(const CNodePtr& pfrom, const std::atomic<bool>& i
             return true;
         }
 
-        if ((addr.nServices & REQUIRED_SERVICES) != REQUIRED_SERVICES) {
+        if (!(addr.nServices & (NODE_NETWORK | NODE_NETWORK_LIMITED))) {
             continue;
         }
 
@@ -3149,7 +3181,7 @@ static void ProcessGetAddrMessage(const CNodePtr& pfrom,
     pfrom->fSentAddr = true;
 
     pfrom->vAddrToSend.clear();
-    std::vector<CAddress> vAddr = connman.GetAddresses();
+    std::vector<CAddress> vAddr = connman.GetAddresses(ADDRMAN_GETADDR_MAX, ADDRMAN_GETADDR_MAX_PCT);
     FastRandomContext insecure_rand;
     for(const CAddress& addr : vAddr) {
         pfrom->PushAddress(addr, insecure_rand);
@@ -4086,10 +4118,11 @@ void SendBlockSync(const Config& config, const CNodePtr& pto, CConnman &connman,
     const bool canRequestBlocks { CanRequestBlocksFromPeer(config, pto) };
     // Download if this is a nice peer, or we have no nice peers and this one
     // might do.
+    const bool canSyncHeaders = canRequestBlocks || IsLimitedDownloadPeer(config, pto);
     bool fFetch = state->fPreferredDownload ||
-                  (nPreferredDownload == 0 && canRequestBlocks && !pto->fOneShot);
+                  (nPreferredDownload == 0 && canSyncHeaders && !pto->fOneShot);
 
-    if (!state->fSyncStarted && canRequestBlocks && !fImporting && !fReindex) {
+    if (!state->fSyncStarted && canSyncHeaders && !fImporting && !fReindex) {
         // Only actively request headers from a single peer, unless we're close
         // to today.
         if ((nSyncStarted == 0 && fFetch) ||
@@ -4527,6 +4560,22 @@ void SendGetDataBlocks(const Config &config, const CNodePtr& pto, CConnman& conn
                 uint64_t avgbw { pto->GetAssociation().GetAverageBandwidth(StreamPolicy::MessageType::BLOCK).first };
                 LogPrint(BCLog::NETMSG, "Stall started (current speed %d) peer=%d\n", avgbw, staller);
             }
+        }
+    }
+    else if (IsLimitedDownloadPeer(config, pto) &&
+        mapBlockIndex.GetBestHeader().GetHeight() - chainActive.Height() <= LIMITED_PEER_BLOCK_WINDOW &&
+        state->nBlocksInFlight < MAX_BLOCKS_IN_TRANSIT_PER_PEER) {
+        std::vector<const CBlockIndex *> vToDownload;
+        NodeId staller = -1;
+        FindNextBlocksToDownload(config, pto->GetId(),
+                                 MAX_BLOCKS_IN_TRANSIT_PER_PEER - state->nBlocksInFlight,
+                                 vToDownload, staller, consensusParams, state, connman,
+                                 LIMITED_PEER_BLOCK_WINDOW);
+        for (const CBlockIndex *pindex : vToDownload) {
+            vGetData.push_back(CInv(MSG_BLOCK, pindex->GetBlockHash()));
+            blockDownloadTracker.MarkBlockAsInFlight(config, {pindex->GetBlockHash(), pto->id}, state, *pindex);
+            LogPrint(BCLog::NETMSG, "Requesting block %s (%d) peer=%d\n",
+                     pindex->GetBlockHash().ToString(), pindex->GetHeight(), pto->id);
         }
     }
     if (!vGetData.empty()) {

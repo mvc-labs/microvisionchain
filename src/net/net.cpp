@@ -414,7 +414,11 @@ CNodePtr CConnman::ConnectNode(NodeConnectInfo& connect)
                 mAsyncTaskPool,
                 connect.pszDest ? connect.pszDest : "",
                 false);
-        pnode->nServicesExpected = ServiceFlags(connect.addrConnect.nServices & nRelevantServices);
+        ServiceFlags expectedServices = ServiceFlags(connect.addrConnect.nServices & nRelevantServices);
+        if (expectedServices == NODE_NONE && (connect.addrConnect.nServices & NODE_NETWORK_LIMITED)) {
+            expectedServices = NODE_NETWORK_LIMITED;
+        }
+        pnode->nServicesExpected = expectedServices;
 
         return pnode;
     } else if (!proxyConnectionFailed) {
@@ -1814,6 +1818,7 @@ void CConnman::ThreadOpenConnections() {
         // this here so we don't have to critsect vNodes inside mapAddresses
         // critsect.
         int nOutbound = 0;
+        int nLimitedOutbound = 0;
         std::set<std::vector<uint8_t>> setConnected;
         {
             LOCK(cs_vNodes);
@@ -1828,6 +1833,9 @@ void CConnman::ThreadOpenConnections() {
                     // connecting to particular hosts if we used them here.
                     setConnected.insert(pnode->GetAssociation().GetPeerAddr().GetGroup());
                     nOutbound++;
+                    if (!(pnode->nServices & NODE_NETWORK) && (pnode->nServices & NODE_NETWORK_LIMITED)) {
+                        nLimitedOutbound++;
+                    }
                 }
             }
         }
@@ -1881,8 +1889,13 @@ void CConnman::ThreadOpenConnections() {
                 continue;
             }
 
-            // only connect to full nodes
-            if ((addr.nServices & REQUIRED_SERVICES) != REQUIRED_SERVICES) {
+            // Connect to full nodes, or to limited nodes outside IBD as long as
+            // they remain a minority of our outbound peers.
+            const bool limitedOnly = !(addr.nServices & NODE_NETWORK) &&
+                (addr.nServices & NODE_NETWORK_LIMITED);
+            if ((addr.nServices & REQUIRED_SERVICES) != REQUIRED_SERVICES &&
+                (!limitedOnly || IsInitialBlockDownload() ||
+                 nLimitedOutbound * 2 >= nOutbound)) {
                 continue;
             }
 
@@ -1893,7 +1906,7 @@ void CConnman::ThreadOpenConnections() {
 
             // only consider nodes missing relevant services after 40 failed
             // attempts and only if less than half the outbound are up.
-            if ((addr.nServices & nRelevantServices) != nRelevantServices &&
+            if (!limitedOnly && (addr.nServices & nRelevantServices) != nRelevantServices &&
                 (nTries < 40 || nOutbound >= (nMaxOutbound >> 1))) {
                 continue;
             }
@@ -2722,8 +2735,8 @@ void CConnman::AddNewAddresses(const std::vector<CAddress> &vAddr,
     addrman.Add(vAddr, addrFrom, nTimePenalty);
 }
 
-std::vector<CAddress> CConnman::GetAddresses() {
-    return addrman.GetAddr();
+std::vector<CAddress> CConnman::GetAddresses(size_t max_addresses, size_t max_pct) {
+    return addrman.GetAddr(max_addresses, max_pct);
 }
 
 bool CConnman::AddNode(const std::string &strNode) {

@@ -130,6 +130,7 @@ void GlobalConfig::Reset()
     data->blockDownloadSlowFetchTimeout = DEFAULT_BLOCK_DOWNLOAD_SLOW_FETCH_TIMEOUT;
     data->blockDownloadMaxParallelFetch = DEFAULT_MAX_BLOCK_PARALLEL_FETCH;
     data->allowBlockDownloadFromClient = false;
+    data->allowLimitedPeerBlockDownload = true;
 
     // P2P parameters
     data->p2pHandshakeTimeout = DEFAULT_P2P_HANDSHAKE_TIMEOUT_INTERVAL;
@@ -1431,6 +1432,17 @@ bool GlobalConfig::SetAllowBlockDownloadFromClient(bool allow, std::string* err)
 bool GlobalConfig::GetAllowBlockDownloadFromClient() const
 {
     return data->allowBlockDownloadFromClient;
+}
+
+bool GlobalConfig::SetAllowLimitedPeerBlockDownload(bool allow, std::string* err)
+{
+    data->allowLimitedPeerBlockDownload = allow;
+    return true;
+}
+
+bool GlobalConfig::GetAllowLimitedPeerBlockDownload() const
+{
+    return data->allowLimitedPeerBlockDownload;
 }
 
 // P2P Parameters

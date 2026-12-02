@@ -572,7 +572,9 @@ std::string HelpMessage(HelpMessageMode mode, const Config& config) {
                         DEFAULT_MAX_BLOCK_PARALLEL_FETCH));
         strUsage += HelpMessageOpt("-allowblockdownloadfromclient",
             strprintf(_("Allow block body download requests from peers that do not advertise NODE_NETWORK. "
-                        "Use only with trusted addnode/whitelisted peers (default: %d)"), false));
+                        "Use only with trusted addnode/whitelisted peers; see also -allowlimitedpeerblockdownload (default: %d)"), false));
+        strUsage += HelpMessageOpt("-allowlimitedpeerblockdownload",
+            strprintf(_("Allow download of recent blocks from peers that do not advertise NODE_NETWORK (default: %d)"), true));
     }
 
     strUsage += HelpMessageOpt(
@@ -2394,6 +2396,9 @@ bool AppInitParameterInteraction(ConfigInit &config) {
     if(std::string err; !config.SetAllowBlockDownloadFromClient(gArgs.GetBoolArg("-allowblockdownloadfromclient", false), &err)) {
         return InitError(err);
     }
+    if(std::string err; !config.SetAllowLimitedPeerBlockDownload(gArgs.GetBoolArg("-allowlimitedpeerblockdownload", true), &err)) {
+        return InitError(err);
+    }
     if(std::string err; !config.SetBlockStallingMinDownloadSpeed(gArgs.GetArg("-blockstallingmindownloadspeed", DEFAULT_MIN_BLOCK_STALLING_RATE), &err)) {
         return InitError(err);
     }
@@ -3486,8 +3491,8 @@ bool AppInitMain(ConfigInit &config, boost::thread_group &threadGroup,
     // if pruning, unset the service bit and perform the initial blockstore
     // prune after any wallet rescanning has taken place.
     if (fPruneMode) {
-        LogPrintf("Unsetting NODE_NETWORK on prune mode\n");
-        nLocalServices = ServiceFlags(nLocalServices & ~NODE_NETWORK);
+        LogPrintf("Unsetting NODE_NETWORK and setting NODE_NETWORK_LIMITED on prune mode\n");
+        nLocalServices = ServiceFlags((nLocalServices & ~NODE_NETWORK) | NODE_NETWORK_LIMITED);
         if (!fReindex) {
             uiInterface.InitMessage(_("Pruning blockstore..."));
             PruneAndFlush();

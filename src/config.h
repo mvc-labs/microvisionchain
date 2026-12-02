@@ -109,6 +109,7 @@ public:
     virtual int64_t GetBlockDownloadSlowFetchTimeout() const = 0;
     virtual uint64_t GetBlockDownloadMaxParallelFetch() const = 0;
     virtual bool GetAllowBlockDownloadFromClient() const = 0;
+    virtual bool GetAllowLimitedPeerBlockDownload() const = 0;
 
     // P2P parameters
     virtual int64_t GetP2PHandshakeTimeout() const = 0;
@@ -238,6 +239,7 @@ public:
     virtual bool SetBlockDownloadSlowFetchTimeout(int64_t timeout, std::string* err = nullptr) = 0;
     virtual bool SetBlockDownloadMaxParallelFetch(int64_t max, std::string* err = nullptr) = 0;
     virtual bool SetAllowBlockDownloadFromClient(bool allow, std::string* err = nullptr) = 0;
+    virtual bool SetAllowLimitedPeerBlockDownload(bool allow, std::string* err = nullptr) = 0;
 
     // P2P parameters
     virtual bool SetP2PHandshakeTimeout(int64_t timeout, std::string* err = nullptr) = 0;
@@ -524,6 +526,8 @@ public:
     uint64_t GetBlockDownloadMaxParallelFetch() const override;
     bool SetAllowBlockDownloadFromClient(bool allow, std::string* err = nullptr) override;
     bool GetAllowBlockDownloadFromClient() const override;
+    bool SetAllowLimitedPeerBlockDownload(bool allow, std::string* err = nullptr) override;
+    bool GetAllowLimitedPeerBlockDownload() const override;
 
     // P2P parameters
     bool SetP2PHandshakeTimeout(int64_t timeout, std::string* err = nullptr) override;
@@ -716,6 +720,7 @@ private:
         int64_t blockDownloadSlowFetchTimeout;
         uint64_t blockDownloadMaxParallelFetch;
         bool allowBlockDownloadFromClient;
+        bool allowLimitedPeerBlockDownload;
 
         // P2P parameters
         int64_t p2pHandshakeTimeout;
@@ -1198,6 +1203,8 @@ public:
     uint64_t GetBlockDownloadMaxParallelFetch() const override { return DEFAULT_MAX_BLOCK_PARALLEL_FETCH; }
     bool SetAllowBlockDownloadFromClient(bool allow, std::string* err = nullptr) override { return true; }
     bool GetAllowBlockDownloadFromClient() const override { return false; }
+    bool SetAllowLimitedPeerBlockDownload(bool allow, std::string* err = nullptr) override { return true; }
+    bool GetAllowLimitedPeerBlockDownload() const override { return true; }
 
     // P2P parameters
     bool SetP2PHandshakeTimeout(int64_t timeout, std::string* err = nullptr) override { return true; }

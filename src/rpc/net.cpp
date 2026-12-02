@@ -141,6 +141,9 @@ static UniValue getpeerinfo(const Config &config,
             "we're currently asking from this peer\n"
             "       ...\n"
             "    ],\n"
+            "    \"can_download_blocks\": true|false, (boolean) Whether this peer can currently be asked for blocks\n"
+            "    \"limited\": true|false,     (boolean) Whether the peer does not advertise NODE_NETWORK\n"
+            "    \"preferred_download\": true|false, (boolean) Whether the peer is a preferred download peer\n"
             "    \"whitelisted\": true|false, (boolean) Whether the peer is "
             "whitelisted\n"
             "    \"bytessent_per_msg\": {\n"
@@ -242,6 +245,15 @@ static UniValue getpeerinfo(const Config &config,
             }
             obj.push_back(Pair("inflight", heights));
         }
+        bool canDownloadBlocks = false;
+        bool limited = false;
+        bool preferredDownload = false;
+        if (const CNodePtr& peer = g_connman->FindNodeById(stats.nodeid)) {
+            GetPeerDownloadInfo(config, peer, canDownloadBlocks, limited, preferredDownload);
+        }
+        obj.push_back(Pair("can_download_blocks", canDownloadBlocks));
+        obj.push_back(Pair("limited", limited));
+        obj.push_back(Pair("preferred_download", preferredDownload));
         obj.push_back(Pair("whitelisted", stats.fWhitelisted));
 
         UniValue sendPerMsgCmd(UniValue::VOBJ);
@@ -367,6 +379,41 @@ static UniValue disconnectnode(const Config &config,
     }
 
     return NullUniValue;
+}
+
+static UniValue getnodeaddresses(const Config &config,
+                                 const JSONRPCRequest &request) {
+    if (request.fHelp || request.params.size() > 1)
+        throw std::runtime_error(
+            "getnodeaddresses ( count )\n"
+            "\nReturn known network addresses.\n"
+            "\nArguments:\n"
+            "1. \"count\"    (numeric, optional, default=1) How many addresses to return; 0 means all known quality addresses\n"
+            "\nResult:\n"
+            "[ { \"time\": n, \"services\": n, \"address\": \"host\", \"port\": n }, ... ]\n");
+
+    if (!g_connman) {
+        throw JSONRPCError(RPC_CLIENT_P2P_DISABLED,
+                           "Error: Peer-to-peer functionality missing or disabled");
+    }
+    int count = 1;
+    if (request.params.size() == 1) {
+        count = request.params[0].get_int();
+        if (count < 0) {
+            throw JSONRPCError(RPC_INVALID_PARAMETER, "count must be non-negative");
+        }
+    }
+    std::vector<CAddress> addresses = g_connman->GetAddresses(count, 0);
+    UniValue ret(UniValue::VARR);
+    for (const CAddress& addr : addresses) {
+        UniValue obj(UniValue::VOBJ);
+        obj.push_back(Pair("time", static_cast<int64_t>(addr.nTime)));
+        obj.push_back(Pair("services", static_cast<int64_t>(addr.nServices)));
+        obj.push_back(Pair("address", addr.ToStringIP()));
+        obj.push_back(Pair("port", static_cast<int>(addr.GetPort())));
+        ret.push_back(obj);
+    }
+    return ret;
 }
 
 static UniValue getaddednodeinfo(const Config &config,
@@ -843,6 +890,7 @@ static const CRPCCommand commands[] = {
     { "network",            "getconnectioncount",     getconnectioncount,     true,  {} },
     { "network",            "ping",                   ping,                   true,  {} },
     { "network",            "getpeerinfo",            getpeerinfo,            true,  {} },
+    { "network",            "getnodeaddresses",       getnodeaddresses,       true,  {"count"} },
     { "network",            "addnode",                addnode,                true,  {"node","command"} },
     { "network",            "disconnectnode",         disconnectnode,         true,  {"address", "nodeid"} },
     { "network",            "getaddednodeinfo",       getaddednodeinfo,       true,  {"node"} },
