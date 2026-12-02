@@ -13,6 +13,7 @@
 #include "tinyformat.h"
 #include "util.h"
 #include "utilstrencodings.h"
+#include "validation.h"
 
 #include <cassert>
 
@@ -173,12 +174,12 @@ public:
 
         // The best chain should have at least this much work.
         consensus.nMinimumChainWork = uint256S(
-            "0000000000000000000000000000000000000000001005d44e8d565081076370");
+            "000000000000000000000000000000000000000000149855a6f814497d05a0eb");
 
         // By default assume that the signatures in ancestors of this block are
         // valid.
         consensus.defaultAssumeValid = uint256S(
-            "000000000000000000e45ad2fbcc5ff3e85f0868dd8f00ad4e92dffabe28f8d2");
+            "00000000000000715afa1078240bde61750c0cfda1508dcb4b11d53c46a46083");
 
         // August 1, 2017 hard fork
         consensus.uahfHeight = 1;
@@ -235,7 +236,7 @@ public:
         fMiningRequiresPeers = true;
         fDefaultConsistencyChecks = false;
         fRequireStandard = true;
-        fMineBlocksOnDemand = true;
+        fMineBlocksOnDemand = false;
 
         checkpointData = { {
                 {0       ,uint256S("000000000000000001d956714215d96ffc00e0afda4cd0a96c96f8d802b1662b")},
@@ -259,19 +260,28 @@ public:
                 {21256   ,uint256S("0000000000000000198c1b7ebd8e6bd5799677df335266c5fdc7497d9d888642")},
                 {40000   ,uint256S("000000000000000012324eaeaf85f43539018e693c3c391b7dd90f1d310ad5b1")},
                 {63000   ,uint256S("00000000000000000345a721609e094acc6577758783c0ae27c680a15e5f577c")},
+                {100000  ,uint256S("000000000000000001630ce7a1c6e7554ca22aaf03de011e1e4f21891638b5bc")},
+                {145000  ,uint256S("000000000000000213befb4bfb7d8c8404f722a903fc076084b9b8c57d2c63dc")},
+                {180000  ,uint256S("000000000000001108724e7af733da98160989489053e34bbac26b9b06c590a1")},
+                {201000  ,uint256S("00000000000000715afa1078240bde61750c0cfda1508dcb4b11d53c46a46083")},
             }};
 
-        // Data as of block
-        // 00000000000000000a6d8c52708fde5cb1cb84c33dab6120315a9ea6e13e96c8
-        // (height 63095).
+        // Data as of block 00000000000000715afa1078240bde61750c0cfda1508dcb4b11d53c46a46083 (height 201000).
         chainTxData = ChainTxData{
             // UNIX timestamp of last known number of transactions.
-            1711339023,
+            1796105768,
             // Total number of transactions between genesis and that timestamp
             // (the tx=... number in the SetBestChain mvcd.log lines)
-            5545024,
+            570026017,
             // Estimated number of transactions per second after that timestamp.
-            0.1510394335512};
+            0.03535863482766559};
+
+        economicParams = ChainEconomicParams{
+            1365000000000000,
+            2500000000,
+            147000,
+            "fbb4f97162e02d3be2c860c7f4df5d860030b07f",
+            10};
 
         defaultBlockSizeParams = DefaultBlockSizeParams{
             // activation time 
@@ -329,8 +339,7 @@ public:
 
         // By default assume that the signatures in ancestors of this block are
         // valid.
-        consensus.defaultAssumeValid = uint256S(
-            "000000000000000000e45ad2fbcc5ff3e85f0868dd8f00ad4e92dffabe28f8d2");
+        consensus.defaultAssumeValid = uint256();
 
         // August 1, 2017 hard fork
         consensus.uahfHeight = 1;
@@ -403,6 +412,13 @@ public:
             // Estimated number of transactions per second after that timestamp.
             0.09348262988};
             
+        economicParams = ChainEconomicParams{
+            DEFAULT_FIRST_BLOCK_REWARD,
+            DEFAULT_INITIAL_REWARD,
+            DEFAULT_SUBSIDY_HALVING_INTERVAL,
+            DEFAULT_FIRST_BLOCK_GENESIS_LOCK_SCRIPT,
+            DEFAULT_GENESIS_LOCK_HEIGHT};
+
         defaultBlockSizeParams = DefaultBlockSizeParams{
             // activation time 
             TESTNET_NEW_BLOCKSIZE_ACTIVATION_TIME,
@@ -486,6 +502,13 @@ public:
         }};
 
         chainTxData = ChainTxData{0, 0, 0};
+
+        economicParams = ChainEconomicParams{
+            DEFAULT_FIRST_BLOCK_REWARD,
+            DEFAULT_INITIAL_REWARD,
+            DEFAULT_SUBSIDY_HALVING_INTERVAL,
+            DEFAULT_FIRST_BLOCK_GENESIS_LOCK_SCRIPT,
+            DEFAULT_GENESIS_LOCK_HEIGHT};
 
         defaultBlockSizeParams = DefaultBlockSizeParams{
             MAIN_NEW_BLOCKSIZE_ACTIVATION_TIME,

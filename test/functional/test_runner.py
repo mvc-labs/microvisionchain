@@ -24,6 +24,7 @@ DEFAULT_TESTS = [
     'p2p_limited_peer_mixed_versions.py',
     'p2p_limited_peer_unresponsive.py',
     'p2p_block_sync_stall_alert.py',
+    'feature_utxo_canonical_hash.py',
 ]
 
 REPRO_TESTS = []

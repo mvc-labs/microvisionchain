@@ -37,9 +37,38 @@ struct CCheckpointData {
 
 struct ChainTxData {
     int64_t nTime;
-    int64_t nTxCount;
+    uint64_t nTxCount;
     double dTxRate;
 };
+
+struct ChainEconomicParams {
+    uint64_t firstBlockReward;
+    uint64_t initialReward;
+    int subsidyHalvingInterval;
+    std::string firstBlockGenesisLockScript;
+    int genesisLockHeight;
+};
+
+inline std::string EconomicParamsMismatchField(
+    const ChainEconomicParams &values,
+    const ChainEconomicParams &defaults) {
+    if (values.firstBlockReward != defaults.firstBlockReward) {
+        return "firstBlockReward";
+    }
+    if (values.initialReward != defaults.initialReward) {
+        return "initialReward";
+    }
+    if (values.subsidyHalvingInterval != defaults.subsidyHalvingInterval) {
+        return "subsidyHalvingInterval";
+    }
+    if (values.firstBlockGenesisLockScript != defaults.firstBlockGenesisLockScript) {
+        return "firstBlockGenesisLockScript";
+    }
+    if (values.genesisLockHeight != defaults.genesisLockHeight) {
+        return "genesisLockHeight";
+    }
+    return "";
+}
 
 // Contains defaults for block size related parameters. 
 // Defaults are used changed based on activation time
@@ -95,6 +124,7 @@ public:
     const std::vector<SeedSpec6> &FixedSeeds() const { return vFixedSeeds; }
     const CCheckpointData &Checkpoints() const { return checkpointData; }
     const ChainTxData &TxData() const { return chainTxData; }
+    const ChainEconomicParams &EconomicParams() const { return economicParams; }
     const DefaultBlockSizeParams &GetDefaultBlockSizeParams() const { return defaultBlockSizeParams; }
 
     bool TestBlockCandidateValidity() const { return fTestBlockCandidateValidity; }
@@ -125,6 +155,7 @@ protected:
     bool fCanDisbleBIP30Checks;
     CCheckpointData checkpointData;
     ChainTxData chainTxData;
+    ChainEconomicParams economicParams;
     DefaultBlockSizeParams defaultBlockSizeParams;
 };
 

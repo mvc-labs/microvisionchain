@@ -2023,8 +2023,8 @@ bool AppInitParameterInteraction(ConfigInit &config) {
                 return InitError("Invalid 'firstBlockReward' [too big], not accepted!");
             }
         } else {
-            LogPrintf("Both 'chaininitparam' and 'firstBlockReward' are not configured, use default %d. \n", DEFAULT_FIRST_BLOCK_REWARD);
-            firstBlockReward = DEFAULT_FIRST_BLOCK_REWARD;
+            LogPrintf("Both 'chaininitparam' and 'firstBlockReward' are not configured, use default %d. \n", chainparams.EconomicParams().firstBlockReward);
+            firstBlockReward = chainparams.EconomicParams().firstBlockReward;
         }
         
         if (gArgs.IsArgSet("-initialReward")) {
@@ -2035,8 +2035,8 @@ bool AppInitParameterInteraction(ConfigInit &config) {
                 return InitError("Invalid 'initialReward' [too big], not accepted!");
             }
         } else {
-            LogPrintf("Both 'chaininitparam' and 'initialReward' are not configured, use default %d. \n", DEFAULT_INITIAL_REWARD);
-            initialReward = DEFAULT_INITIAL_REWARD;
+            LogPrintf("Both 'chaininitparam' and 'initialReward' are not configured, use default %d. \n", chainparams.EconomicParams().initialReward);
+            initialReward = chainparams.EconomicParams().initialReward;
         }
 
         if (gArgs.IsArgSet("-subsidyHalvingInterval")) {
@@ -2044,8 +2044,8 @@ bool AppInitParameterInteraction(ConfigInit &config) {
                 return InitError("Invalid 'subsidyHalvingInterval', not accepted!");
             }
         } else {
-            LogPrintf("Both 'chaininitparam' and 'subsidyHalvingInterval' are not configured, use default %d. \n", DEFAULT_SUBSIDY_HALVING_INTERVAL);
-            subsidyHalvingInterval = DEFAULT_SUBSIDY_HALVING_INTERVAL;
+            LogPrintf("Both 'chaininitparam' and 'subsidyHalvingInterval' are not configured, use default %d. \n", chainparams.EconomicParams().subsidyHalvingInterval);
+            subsidyHalvingInterval = chainparams.EconomicParams().subsidyHalvingInterval;
         }
 
         if (gArgs.IsArgSet("-firstBlockGenesisLockScript")) {
@@ -2060,8 +2060,8 @@ bool AppInitParameterInteraction(ConfigInit &config) {
                 }
             }
         } else {
-            LogPrintf("Both 'chaininitparam' and 'firstBlockGenesisLockScript' are not configured, use default %s. \n", DEFAULT_FIRST_BLOCK_GENESIS_LOCK_SCRIPT);
-            firstBlockGenesisLockScript = DEFAULT_FIRST_BLOCK_GENESIS_LOCK_SCRIPT;
+            LogPrintf("Both 'chaininitparam' and 'firstBlockGenesisLockScript' are not configured, use default %s. \n", chainparams.EconomicParams().firstBlockGenesisLockScript);
+            firstBlockGenesisLockScript = chainparams.EconomicParams().firstBlockGenesisLockScript;
         }
 
         if (gArgs.IsArgSet("-genesisLockHeight")) {
@@ -2069,8 +2069,8 @@ bool AppInitParameterInteraction(ConfigInit &config) {
                 return InitError("Invalid 'genesisLockHeight', not accepted!");
             }
         } else {
-            LogPrintf("Both 'chaininitparam' and 'genesisLockHeight' are not configured, use default %d. \n", DEFAULT_GENESIS_LOCK_HEIGHT);
-            genesisLockHeight = DEFAULT_GENESIS_LOCK_HEIGHT;
+            LogPrintf("Both 'chaininitparam' and 'genesisLockHeight' are not configured, use default %d. \n", chainparams.EconomicParams().genesisLockHeight);
+            genesisLockHeight = chainparams.EconomicParams().genesisLockHeight;
         }
 
     } else {
@@ -2116,6 +2116,24 @@ bool AppInitParameterInteraction(ConfigInit &config) {
             return InitError("Invalid chain init param [genesis lock height], not accepted!");
         }
     }
+    if(chainparams.NetworkIDString() == "main")
+    {
+        const auto& defaults { chainparams.EconomicParams() };
+        const std::string mismatch {
+            EconomicParamsMismatchField(
+                ChainEconomicParams{
+                    firstBlockReward,
+                    initialReward,
+                    subsidyHalvingInterval,
+                    firstBlockGenesisLockScript,
+                    genesisLockHeight},
+                defaults) };
+        if(!mismatch.empty())
+        {
+            return InitError(strprintf("Mainnet %s does not match the network default", mismatch));
+        }
+    }
+
     LogPrintf("first block reward : %d\n", firstBlockReward);
     LogPrintf("initial reward : %d\n", initialReward);
     LogPrintf("subsidy halving interval : %d\n", subsidyHalvingInterval);
@@ -2735,7 +2753,14 @@ bool AppInitParameterInteraction(ConfigInit &config) {
     config.SetDataCarrier(gArgs.GetBoolArg("-datacarrier", DEFAULT_ACCEPT_DATACARRIER));
 
     // Option to startup with mocktime set (used for regression testing):
-    SetMockTime(gArgs.GetArg("-mocktime", 0)); // SetMockTime(0) is a no-op
+    if(chainparams.MineBlocksOnDemand())
+    {
+        SetMockTime(gArgs.GetArg("-mocktime", 0)); // SetMockTime(0) is a no-op
+    }
+    else if(gArgs.IsArgSet("-mocktime"))
+    {
+        LogPrintf("Ignoring -mocktime on %s chain\n", chainparams.NetworkIDString());
+    }
 
     if (gArgs.GetBoolArg("-peerbloomfilters", DEFAULT_PEERBLOOMFILTERS))
         nLocalServices = ServiceFlags(nLocalServices | NODE_BLOOM);
