@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - 'feat/**'
+  pull_request:
+
+jobs:
+  build-and-test-linux-x86_64:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and test in Ubuntu 20.04 container
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work ubuntu:20.04 bash -lc '
+            set -e
+            export DEBIAN_FRONTEND=noninteractive
+            git config --global --add safe.directory /work
+            apt-get update
+            apt-get install -y \
+              ca-certificates \
+              git \
+              build-essential \
+              autoconf \
+              automake \
+              libtool \
+              pkg-config \
+              python3 \
+              libssl-dev \
+              libevent-dev \
+              libboost-system-dev \
+              libboost-filesystem-dev \
+              libboost-chrono-dev \
+              libboost-program-options-dev \
+              libboost-test-dev \
+              libboost-thread-dev \
+              libdb5.3++-dev \
+              libzmq3-dev
+            ./autogen.sh
+            ./configure --without-gui --without-miniupnpc --enable-tests
+            make -j"$(nproc)"
+            make check
+            test/legacy/build_legacy_regtest.sh
+            python3 test/functional/test_runner.py
+          '
