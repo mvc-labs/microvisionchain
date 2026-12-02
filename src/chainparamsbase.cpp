@@ -13,6 +13,7 @@
 
 const std::string CBaseChainParams::MAIN = "main";
 const std::string CBaseChainParams::TESTNET = "test";
+const std::string CBaseChainParams::REGTEST = "regtest";
 
 void AppendParamsHelpMessages(std::string &strUsage, bool debugHelp) {
     strUsage += HelpMessageGroup(_("Chain selection options:"));
@@ -44,6 +45,9 @@ CreateBaseChainParams(const std::string &chain) {
     else if (chain == CBaseChainParams::TESTNET)
         return std::unique_ptr<CBaseChainParams>(
             new CBaseChainParams(19882, "testnet3"));
+    else if (chain == CBaseChainParams::REGTEST)
+        return std::unique_ptr<CBaseChainParams>(
+            new CBaseChainParams(18443, "regtest"));
     else
         throw std::runtime_error(
             strprintf("%s: Unknown chain %s.", __func__, chain));
@@ -54,6 +58,12 @@ void SelectBaseParams(const std::string &chain) {
 }
 
 std::string ChainNameFromCommandLine() {
-    if (gArgs.GetBoolArg("-testnet", false)) return CBaseChainParams::TESTNET;
+    const bool fRegTest = gArgs.GetBoolArg("-regtest", false);
+    const bool fTestNet = gArgs.GetBoolArg("-testnet", false);
+    if (fRegTest && fTestNet) {
+        throw std::runtime_error("Invalid combination of -regtest and -testnet.");
+    }
+    if (fTestNet) return CBaseChainParams::TESTNET;
+    if (fRegTest) return CBaseChainParams::REGTEST;
     return CBaseChainParams::MAIN;
 }

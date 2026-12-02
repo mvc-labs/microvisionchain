@@ -333,6 +333,11 @@ uint32_t GetNextWorkRequired(const CBlockIndex *pindexPrev,
                              const CBlockHeader *pblock, const Config &config) {
     const Consensus::Params &params = config.GetChainParams().GetConsensus();
 
+    if (params.fPowNoRetargeting) {
+        return pindexPrev ? pindexPrev->GetBits()
+                          : UintToArith256(params.powLimit).GetCompact();
+    }
+
     // Genesis block
     if (pindexPrev == nullptr || pindexPrev->GetHeight() <= 6) {
         return UintToArith256(params.powLimit).GetCompact();

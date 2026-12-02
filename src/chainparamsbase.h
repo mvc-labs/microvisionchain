@@ -21,6 +21,7 @@ public:
     /** BIP70 chain name strings (main, test or regtest) */
     static const std::string MAIN;
     static const std::string TESTNET;
+    static const std::string REGTEST;
 
     CBaseChainParams(int port, const std::string& data_dir);
 

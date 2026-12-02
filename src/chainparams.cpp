@@ -153,6 +153,7 @@ public:
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60;
         consensus.nPowTargetSpacing = 10 * 60;
         consensus.fPowAllowMinDifficultyBlocks = false;
+        consensus.fPowNoRetargeting = false;
         // 95% of 2016
         consensus.nRuleChangeActivationThreshold = 1916;
         // nPowTargetTimespan / nPowTargetSpacing
@@ -305,6 +306,7 @@ public:
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60;
         consensus.nPowTargetSpacing = 10 * 60;
         consensus.fPowAllowMinDifficultyBlocks = true;
+        consensus.fPowNoRetargeting = false;
         // 75% for testchains
         consensus.nRuleChangeActivationThreshold = 1916;
         // nPowTargetTimespan / nPowTargetSpacing
@@ -419,6 +421,85 @@ public:
 };
 
 
+/**
+ * Regression test network.
+ */
+class CRegTestParams : public CChainParams {
+public:
+    CRegTestParams() {
+        strNetworkID = "regtest";
+        consensus.BitcoinSoftForksHeight = 1;
+        consensus.powLimit = uint256S(
+            "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
+        consensus.nPowTargetTimespan = 14 * 24 * 60 * 60;
+        consensus.nPowTargetSpacing = 10 * 60;
+        consensus.fPowAllowMinDifficultyBlocks = true;
+        consensus.fPowNoRetargeting = true;
+        consensus.nRuleChangeActivationThreshold = 1916;
+        consensus.nMinerConfirmationWindow = 2016;
+        consensus.nASERTHalfLife = 2 * 24 * 60 * 60;
+        consensus.asertActivationTime = 0;
+
+        consensus.nMinimumChainWork = uint256();
+        consensus.defaultAssumeValid = uint256();
+
+        consensus.uahfHeight = 1;
+        consensus.daaHeight = 0;
+        consensus.genesisHeight = GENESIS_ACTIVATION_MAIN;
+        consensus.strictTxVersionHeight = 1;
+
+        diskMagic[0] = 0xFA;
+        diskMagic[1] = 0xBF;
+        diskMagic[2] = 0xB5;
+        diskMagic[3] = 0xDA;
+        netMagic[0] = 0xDA;
+        netMagic[1] = 0xB5;
+        netMagic[2] = 0xBF;
+        netMagic[3] = 0xFA;
+        nDefaultPort = 18444;
+        nPruneAfterHeight = 1000;
+
+        genesis = CreateGenesisBlock(0x5BEDB819, 0, 0x207fffff, 0x20000000,
+                                     50 * COIN, true);
+        consensus.hashGenesisBlock = genesis.GetHash();
+        assert(consensus.hashGenesisBlock ==
+               uint256S("7ef7e4589c8cfd612b2e86158fd8227258c92770381c875a6cb656e735aec0ab"));
+        assert(genesis.hashMerkleRoot ==
+               uint256S("921c9ad4264610101e46b4e67b7c030fbcc4ca9633bbd40b3079a62cf3ef531d"));
+
+        vFixedSeeds.clear();
+        vSeeds.clear();
+
+        base58Prefixes[PUBKEY_ADDRESS] = std::vector<uint8_t>(1, 111);
+        base58Prefixes[SCRIPT_ADDRESS] = std::vector<uint8_t>(1, 196);
+        base58Prefixes[SECRET_KEY] = std::vector<uint8_t>(1, 239);
+        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x35, 0x87, 0xCF};
+        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
+
+        fMiningRequiresPeers = false;
+        fDefaultConsistencyChecks = true;
+        fRequireStandard = true;
+        fMineBlocksOnDemand = true;
+
+        checkpointData = { {
+            {0, uint256S("7ef7e4589c8cfd612b2e86158fd8227258c92770381c875a6cb656e735aec0ab")},
+        }};
+
+        chainTxData = ChainTxData{0, 0, 0};
+
+        defaultBlockSizeParams = DefaultBlockSizeParams{
+            MAIN_NEW_BLOCKSIZE_ACTIVATION_TIME,
+            MAIN_DEFAULT_MAX_BLOCK_SIZE,
+            MAIN_DEFAULT_MAX_GENERATED_BLOCK_SIZE_BEFORE,
+            MAIN_DEFAULT_MAX_GENERATED_BLOCK_SIZE_AFTER
+        };
+
+        fTestBlockCandidateValidity = true;
+        fDisbleBIP30Checks = false;
+        fCanDisbleBIP30Checks = false;
+    }
+};
+
 static std::unique_ptr<CChainParams> globalChainParams;
 
 const CChainParams &Params() {
@@ -454,6 +535,10 @@ std::unique_ptr<CChainParams> CreateChainParams(const std::string &chain) {
 
     if (chain == CBaseChainParams::TESTNET) {
         return std::unique_ptr<CChainParams>(new CTestNetParams());
+    }
+
+    if (chain == CBaseChainParams::REGTEST) {
+        return std::unique_ptr<CChainParams>(new CRegTestParams());
     }
 
     throw std::runtime_error(
