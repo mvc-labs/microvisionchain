@@ -340,14 +340,14 @@ private:
     //! Number of transactions in this block.
     //! Note: in a potential headers-first mode, this number cannot be relied
     //! upon
-    unsigned int nTx{ 0 };
+    uint64_t nTx{ 0 };
 
     //! (memory only) Number of transactions in the chain up to and including
     //! this block.
     //! This value will be non-zero only if and only if transactions for this
     //! block and all its parents are available. Change to 64-bit type when
     //! necessary; won't happen before 2030
-    unsigned int nChainTx{ 0 };
+    uint64_t nChainTx{ 0 };
 
     //! Verification status of this block. See enum BlockStatus
     mutable BlockStatus nStatus;
@@ -487,14 +487,14 @@ public:
         return nSequenceId;
     }
 
-    unsigned int GetBlockTxCount() const
+    uint64_t GetBlockTxCount() const
     {
         std::lock_guard lock { GetMutex() };
 
         return nTx;
     }
 
-    void SetChainTxAndSequenceId(unsigned int chainTx, int32_t id)
+    void SetChainTxAndSequenceId(uint64_t chainTx, int32_t id)
     {
         std::lock_guard lock { GetMutex() };
 
@@ -673,7 +673,7 @@ public:
         return this->nVersion;
     }
 
-    unsigned int GetChainTx() const
+    uint64_t GetChainTx() const
     {
         std::lock_guard lock { GetMutex() };
         return this->nChainTx;

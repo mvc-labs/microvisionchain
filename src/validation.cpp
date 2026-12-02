@@ -3730,12 +3730,12 @@ static void UpdateTip(const Config &config, CBlockIndex *pindexNew) {
         }
     }
 
-    LogPrintf("%s: new best=%s height=%d version=0x%08x log2_work=%.8g tx=%lu "
+    LogPrintf("%s: new best=%s height=%d version=0x%08x log2_work=%.8g tx=%llu "
               "date='%s' progress=%f cache=%.1fMiB(%utxo)",
               __func__, chainActive.Tip()->GetBlockHash().ToString(),
               chainActive.Height(), chainActive.Tip()->GetVersion(),
               log(chainActive.Tip()->GetChainWork().getdouble()) / log(2.0),
-              (unsigned long)chainActive.Tip()->GetChainTx(),
+              (unsigned long long)chainActive.Tip()->GetChainTx(),
               DateTimeStrFormat("%Y-%m-%d %H:%M:%S",
                                 chainActive.Tip()->GetBlockTime()),
               GuessVerificationProgress(config.GetChainParams().TxData(),
