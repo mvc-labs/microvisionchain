@@ -1145,7 +1145,9 @@ CTxnValResult TxnValidation(
         {
             if (strictConsensusActive)
             {
-                state.DoS(100, false, REJECT_INVALID, legacyReason);
+                // Peers running software without the strict tx version rule
+                // still relay such transactions, so reject without a ban score.
+                state.DoS(0, false, REJECT_INVALID, legacyReason);
             }
             else
             {
@@ -1294,7 +1296,8 @@ CTxnValResult TxnValidation(
         {
             if (strictConsensusActive)
             {
-                state.DoS(100, false, REJECT_INVALID, legacyReason);
+                // See the structure check above: no ban score for relayed txns.
+                state.DoS(0, false, REJECT_INVALID, legacyReason);
             }
             else
             {
