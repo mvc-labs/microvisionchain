@@ -22,6 +22,8 @@ DEFAULT_TESTS = [
     'p2p_limited_peer_window.py',
     'p2p_limited_peer_ibd.py',
     'p2p_limited_peer_mixed_versions.py',
+    'p2p_limited_peer_unresponsive.py',
+    'p2p_block_sync_stall_alert.py',
 ]
 
 REPRO_TESTS = []

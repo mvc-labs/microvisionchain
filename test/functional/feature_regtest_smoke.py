@@ -26,6 +26,11 @@ class RegtestSmokeTest(MVCTestFramework):
         assert_equal(self.nodes[0].rpc('getblockcount'), 102)
         assert_equal(self.nodes[1].rpc('getblockcount'), 102)
 
+        for node in self.nodes:
+            chain = node.rpc('getblockchaininfo')
+            assert chain['sync_stalled'] is False, chain
+            assert chain['stalled_since'] == 0, chain
+
 
 if __name__ == '__main__':
     run_test_main(RegtestSmokeTest)
