@@ -1,0 +1,15 @@
+[Unit]
+Description=MicroVisionChain node
+After=network-online.target
+RequiresMountsFor=/var/lib/mvc
+
+[Service]
+ExecStart=/usr/local/bin/mvcd -conf=/etc/mvc/mvc.conf -datadir=/var/lib/mvc -daemon=0
+ExecStop=/usr/local/bin/mvc-cli -conf=/etc/mvc/mvc.conf -datadir=/var/lib/mvc stop
+TimeoutStopSec=1800
+Restart=on-failure
+RestartSec=30
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

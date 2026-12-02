@@ -1,3 +1,9 @@
+# MVC version 0.3.0 Release Notes
+
+Consensus, networking, mining, chain-parameter, RPC, build, and configuration updates.
+
+See details [here](./release-notes-v0.3.0.md) .
+
 # MVC version 0.2.0 Release Notes
 
 
