@@ -85,8 +85,10 @@ fi
 PKG_CONFIG="$(which pkg-config) --static"
 
 PKG_CONFIG_PATH="${depends_prefix}/share/pkgconfig:${depends_prefix}/lib/pkgconfig"
+export PKG_CONFIG_PATH
 if test -z "@allow_host_packages@"; then
   PKG_CONFIG_LIBDIR="${depends_prefix}/lib/pkgconfig"
+  export PKG_CONFIG_LIBDIR
 fi
 
 CPPFLAGS="-I${depends_prefix}/include/ ${CPPFLAGS}"

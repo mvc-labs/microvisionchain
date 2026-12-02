@@ -1,7 +1,7 @@
 packages:=boost openssl libevent zeromq
 native_packages := native_ccache
 
-wallet_packages=bdb
+bdb_packages=bdb
 
 upnp_packages=miniupnpc
 
