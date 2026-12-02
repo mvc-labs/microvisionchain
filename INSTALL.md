@@ -34,9 +34,7 @@ make -j4
 The static release build uses the bundled depends tree:
 
 ```sh
-cd depends
-make -j3 HOST=x86_64-pc-linux-gnu NO_QT=1 NO_UPNP=1
-cd ..
+make -C depends HOST=x86_64-pc-linux-gnu NO_QT=1 NO_UPNP=1 -j3
 ./autogen.sh
 export CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site
 ./configure --prefix=$PWD/depends/x86_64-pc-linux-gnu \
@@ -45,7 +43,7 @@ export CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site
 make -j3 src/mvcd src/mvc-cli src/mvc-tx
 ```
 
-The resulting binaries depend only on the normal glibc-family system runtime.
+The resulting binaries depend only on the normal glibc-family system runtime. The release binaries were verified on clean Ubuntu 20.04, 22.04, and 24.04 systems.
 
 ## Hardware and initial sync
 

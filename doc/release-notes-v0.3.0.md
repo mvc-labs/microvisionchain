@@ -39,8 +39,10 @@ transaction counts.
 
 ## Build
 
-The release build is statically linked for Linux x86-64. Regtest support and
-the unit/functional test coverage were expanded.
+The release build is statically linked for Linux x86-64 and depends only on the
+normal glibc-family system runtime. It was verified on clean Ubuntu 20.04,
+22.04, and 24.04 systems. Regtest support and the unit/functional test coverage
+were expanded.
 
 ## Configuration advice
 

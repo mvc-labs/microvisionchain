@@ -20,29 +20,15 @@ jobs:
       - name: Build binaries in Ubuntu 20.04 container
         run: |
           docker run --rm -v "$PWD:/work" -w /work ubuntu:20.04 bash -lc '
+            set -e
             export DEBIAN_FRONTEND=noninteractive
             apt-get update
-            apt-get install -y \
-              ca-certificates \
-              build-essential \
-              autoconf \
-              automake \
-              libtool \
-              pkg-config \
-              python3 \
-              libssl-dev \
-              libevent-dev \
-              libboost-system-dev \
-              libboost-filesystem-dev \
-              libboost-chrono-dev \
-              libboost-program-options-dev \
-              libboost-test-dev \
-              libboost-thread-dev \
-              libdb5.3++-dev \
-              libzmq3-dev
+            apt-get install -y ca-certificates build-essential autoconf automake libtool pkg-config python3 curl bison
+            make -C depends HOST=x86_64-pc-linux-gnu NO_QT=1 NO_UPNP=1 -j3
             ./autogen.sh
-            ./configure --without-gui --disable-tests --disable-bench --without-miniupnpc
-            make -j"$(nproc)"
+            export CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site
+            ./configure --prefix=$PWD/depends/x86_64-pc-linux-gnu --without-gui --disable-tests --disable-bench --without-miniupnpc --enable-reduce-exports LDFLAGS=-static-libstdc++
+            make -j3 src/mvcd src/mvc-cli src/mvc-tx
           '
 
       - name: Compute release version
@@ -57,8 +43,8 @@ jobs:
           cp src/mvcd dist/bin/
           cp src/mvc-cli dist/bin/
           cp src/mvc-tx dist/bin/
-          tar -czf "microvisionchain-${VERSION}.tar.gz" -C dist bin
-          sha256sum "microvisionchain-${VERSION}.tar.gz" > "microvisionchain-${VERSION}.tar.gz.sha256"
+          tar -czf "microvisionchain-${VERSION}-x86_64-linux.tar.gz" -C dist bin
+          sha256sum "microvisionchain-${VERSION}-x86_64-linux.tar.gz" > "microvisionchain-${VERSION}-x86_64-linux.tar.gz.sha256"
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
@@ -66,5 +52,5 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}
           files: |
-            microvisionchain-${{ steps.vars.outputs.version }}.tar.gz
-            microvisionchain-${{ steps.vars.outputs.version }}.tar.gz.sha256
+            microvisionchain-${{ steps.vars.outputs.version }}-x86_64-linux.tar.gz
+            microvisionchain-${{ steps.vars.outputs.version }}-x86_64-linux.tar.gz.sha256
