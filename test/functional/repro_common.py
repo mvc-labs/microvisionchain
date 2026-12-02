@@ -12,6 +12,12 @@ from test_framework.util import sync_blocks, wait_until
 
 
 class PrunedPeerReproBase(MVCTestFramework):
+    def node_a_extra_args(self):
+        return []
+
+    def node_a_binary(self):
+        return self.mvcd
+
     def setup_network(self):
         self.initial_mocktime = int(time.time())
         self.nodes = []
@@ -22,10 +28,10 @@ class PrunedPeerReproBase(MVCTestFramework):
                 rpchost='127.0.0.1',
                 rpcport=allocate_port(),
                 p2pport=allocate_port(),
-                binary=self.mvcd,
+                binary=self.node_a_binary() if index == 0 else self.mvcd,
             ))
         node_a, node_b = self.nodes
-        node_a.extra_args = [
+        node_a.extra_args = self.node_a_extra_args() + [
             '-allowblockdownloadfromclient=1',
             f'-mocktime={self.initial_mocktime}',
         ]

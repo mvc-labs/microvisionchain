@@ -15,13 +15,16 @@ DEFAULT_TESTS = [
     'feature_strict_tx_version_reorg.py',
     'feature_strict_tx_version_mixed.py',
     'feature_legacy_interop_smoke.py',
-]
-
-REPRO_TESTS = [
     'p2p_pruned_peer_block_download.py',
     'p2p_pruned_peer_block_download_restart.py',
     'mining_after_long_gap_restart.py',
+    'p2p_pruned_peer_block_download_disabled.py',
+    'p2p_limited_peer_window.py',
+    'p2p_limited_peer_ibd.py',
+    'p2p_limited_peer_mixed_versions.py',
 ]
+
+REPRO_TESTS = []
 
 
 def main():
