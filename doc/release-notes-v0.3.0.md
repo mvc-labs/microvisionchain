@@ -1,6 +1,4 @@
-# MicroVisionChain v0.3.0 release notes (draft)
-
-This document is a draft for owner review.
+# MicroVisionChain v0.3.0 release notes
 
 From v0.3.0 onward, version numbers use three components (major.minor.patch).
 
