@@ -18,13 +18,17 @@ From block 205344, regular (non-coinbase) transactions with nVersion < 10 are va
 This release adds support for fetching recent blocks from pruned peers without
 whitelisting, NODE_NETWORK_LIMITED handling, outbound/address-management
 improvements, `-allowlimitedpeerblockdownload`, and a block-sync stall alert
-controlled by `-blocksyncstallalert`.
+controlled by `-blocksyncstallalert`. The recent-block window for limited peers
+is 264 blocks.
 
 ## Mining
 
-`getminingcandidate` behavior after long gaps was improved. `-maxtipage` now
+`getminingcandidate` behavior after long gaps was improved. Mining RPCs also
+refuse templates while the active tip is more than six blocks behind a
+higher-work header chain. `-maxtipage` now
 defaults to 7 days. `-blockversion` and `-mocktime`/`setmocktime` are now
-regtest-only facilities.
+regtest-only facilities. `-stricttxversionheight` cannot be changed on
+mainnet.
 
 ## Chain parameters
 

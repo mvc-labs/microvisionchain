@@ -114,7 +114,16 @@ the node refuses to start.
 ## Running with systemd and monitoring
 
 A sample unit is provided in `contrib/init/mvcd.service`; see
-`contrib/init/README.md`.
+`contrib/init/README.md`. Create the service account and data directory before
+enabling it:
+
+```sh
+useradd --system --home /var/lib/mvc --shell /usr/sbin/nologin mvc
+mkdir -p /var/lib/mvc
+chown mvc:mvc /var/lib/mvc
+```
+
+Do not set `-assumevalid` to a block above the built-in default unless you have verified it yourself.
 
 Useful monitoring interfaces include:
 
