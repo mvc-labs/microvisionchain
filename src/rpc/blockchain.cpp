@@ -2477,7 +2477,7 @@ UniValue getchaintxstats(const Config &config, const JSONRPCRequest &request) {
 
     UniValue ret(UniValue::VOBJ);
     ret.push_back(Pair("time", pindex->GetBlockTime()));
-    ret.push_back(Pair("txcount", int64_t(pindex->GetChainTx())));
+    ret.push_back(Pair("txcount", uint64_t(pindex->GetChainTx())));
     ret.push_back(Pair("window_block_count", blockcount));
     if (blockcount > 0) {
         ret.push_back(Pair("window_tx_count", uint64_t(nTxDiff)));
