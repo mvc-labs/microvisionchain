@@ -14,6 +14,9 @@ DEFAULT_TESTS = [
     'feature_strict_tx_version_activation.py',
     'feature_strict_tx_version_reorg.py',
     'feature_strict_tx_version_mixed.py',
+    'feature_strict_tx_version_reorg_deep.py',
+    'feature_strict_tx_version_mempool_persist.py',
+    'feature_datadir_compat_legacy.py',
     'feature_legacy_interop_smoke.py',
     'p2p_pruned_peer_block_download.py',
     'p2p_pruned_peer_block_download_restart.py',
@@ -23,11 +26,19 @@ DEFAULT_TESTS = [
     'p2p_limited_peer_ibd.py',
     'p2p_limited_peer_mixed_versions.py',
     'p2p_limited_peer_unresponsive.py',
+    'p2p_invalid_fork_best_header.py',
+    'p2p_whitelist_relay_strict_tx.py',
     'p2p_block_sync_stall_alert.py',
+    'p2p_block_sync_stall_inflight.py',
+    'mining_header_lag.py',
+    'feature_mainnet_startup_args.py',
     'feature_utxo_canonical_hash.py',
 ]
 
-REPRO_TESTS = []
+REPRO_TESTS = [
+    'p2p_pruned_peer_block_download_legacy_control.py',
+    'p2p_pruned_peer_block_download_restart_legacy_control.py',
+]
 
 
 def main():

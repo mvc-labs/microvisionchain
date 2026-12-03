@@ -49,6 +49,7 @@ class TestNode:
             '-logtimemicros',
             '-debug=net',
             '-disablesafemode=1',
+            '-keypool=5',
             f'-rpcuser={self.rpcuser}',
             f'-rpcpassword={self.rpcpassword}',
             f'-rpcport={self.rpcport}',

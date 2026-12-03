@@ -29,7 +29,7 @@ class LimitedPeerWindowTest(MVCTestFramework):
         request_lines=[line for line in new_log.splitlines() if 'Requesting block' in line]
         heights=[int(x) for x in re.findall(r'Requesting block [0-9a-f]+ \((\d+)\)', new_log)]
         assert len(heights)==len(request_lines), f'unparsed block-request log lines: {request_lines[:5]}'
-        floor=max(0,best-282)
+        floor=max(0,best-264)
         assert all(h>=floor for h in heights), f'requested heights below window floor {floor}: {sorted(h for h in heights if h<floor)[:5]}'
         assert not request_lines, f'A is outside the limited-peer window but still requested blocks: {request_lines[:5]}'
         assert A.rpc('getblockcount')<best, f'A unexpectedly caught up: {A.rpc("getblockcount")} vs {best}'

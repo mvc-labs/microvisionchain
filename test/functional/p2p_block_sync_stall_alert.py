@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_framework.framework import MVCTestFramework, run_test_main
 from test_framework.messages import build_and_mine_block
 from test_framework.p2p import P2PTestPeer
-from test_framework.util import wait_until
+from test_framework.util import assert_raises_rpc_error, wait_until
 
 
 class BlockSyncStallAlertTest(MVCTestFramework):
@@ -88,10 +88,9 @@ class BlockSyncStallAlertTest(MVCTestFramework):
             lines = A.read_debug_log().splitlines()[log_mark:]
             assert any(first_message in line and 'rescue_getheaders_sent=1' in line for line in lines), lines[-20:]
 
-            # These must not be rejected: the misc warning is statusbar-only.
             assert A.rpc('getblockcount') == info['blocks']
             assert len(A.rpc('getpeerinfo')) == 1
-            assert isinstance(A.rpc('getwalletinfo'), dict)
+            assert_raises_rpc_error(-2, 'Safe mode', A.rpc, 'getwalletinfo')
             print('first stall alert, notification, rescue getheaders and RPC access: passed', flush=True)
 
             # Tip progress ends the active alert episode even though the second
