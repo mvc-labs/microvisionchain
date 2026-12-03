@@ -21,7 +21,7 @@
 
 #define GENESIS_ACTIVATION_MAIN                 1
 #define GENESIS_ACTIVATION_TESTNET              1
-#define STRICT_TX_VERSION_ACTIVATION_MAIN       205344
+#define STRICT_TX_VERSION_ACTIVATION_MAIN       203000
 // The old testnet is gone; a rebuilt one enforces the rule from its first block.
 #define STRICT_TX_VERSION_ACTIVATION_TESTNET    1
 

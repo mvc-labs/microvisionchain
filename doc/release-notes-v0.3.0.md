@@ -4,12 +4,12 @@ From v0.3.0 onward, version numbers use three components (major.minor.patch).
 
 ## Upgrade urgency
 
-A consensus change activates at block 205344. All miners and nodes must
+A consensus change activates at block 203000. All miners and nodes must
 upgrade before then.
 
 ## Consensus
 
-From block 205344, regular (non-coinbase) transactions with nVersion < 10 are valid only if they are plain P2PKH transfers: every input spends a standard P2PKH output with a standard <signature> <public key> unlocking script, and every output is a standard P2PKH output. All other transactions must use nVersion 10, the default of current wallets. Coinbase transactions are unaffected. Upgraded nodes apply the same rule to mempool acceptance immediately (-stricttxversionpolicy, default 1).
+From block 203000, regular (non-coinbase) transactions with nVersion < 10 are valid only if they are plain P2PKH transfers: every input spends a standard P2PKH output with a standard <signature> <public key> unlocking script, and every output is a standard P2PKH output. All other transactions must use nVersion 10, the default of current wallets. Coinbase transactions are unaffected. Upgraded nodes apply the same rule to mempool acceptance immediately (-stricttxversionpolicy, default 1).
 
 ## Networking
 

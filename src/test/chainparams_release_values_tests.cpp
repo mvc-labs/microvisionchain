@@ -25,17 +25,16 @@ BOOST_AUTO_TEST_CASE(mainnet_parameters_match_release_values) {
     const Consensus::Params &consensus = params.GetConsensus();
     const ChainEconomicParams &economic = params.EconomicParams();
 
-    BOOST_CHECK_EQUAL(consensus.strictTxVersionHeight, 205344);
+    BOOST_CHECK_EQUAL(consensus.strictTxVersionHeight, 203000);
     BOOST_CHECK_EQUAL(consensus.genesisHeight, 1);
     BOOST_CHECK_EQUAL(consensus.defaultAssumeValid.GetHex(),
                       "00000000000000715afa1078240bde61750c0cfda1508dcb4b11d53c46a46083");
     BOOST_CHECK_EQUAL(consensus.nMinimumChainWork.GetHex(),
                       "000000000000000000000000000000000000000000149855a6f814497d05a0eb");
-    // the assumevalid block must be below the activation height: otherwise
-    // script checks (and with them the signature binding of legacy inputs)
-    // would be skipped for blocks the strict rules apply to
+    // the assumevalid block must be below the activation height so that blocks
+    // the strict rules apply to are always fully script-checked
     // (heights are not stored next to the hash; the checkpoint at 201000 below
-    // pins the assumevalid block, and 201000 < 205344)
+    // pins the assumevalid block, and 201000 < 203000)
 
     BOOST_CHECK_EQUAL(economic.firstBlockReward, 1365000000000000ULL);
     BOOST_CHECK_EQUAL(economic.initialReward, 2500000000ULL);
