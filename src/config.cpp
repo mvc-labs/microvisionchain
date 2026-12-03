@@ -1962,8 +1962,14 @@ unsigned int GlobalConfig::GetRecvInvQueueFactor() const
   return data->recvInvQueueFactor;
 }
 
+DummyConfig::DummyConfig()
+    : DummyConfig(CBaseChainParams::REGTEST) {}
+
 DummyConfig::DummyConfig(std::string net)
-    : chainParams(CreateChainParams(net)) {}
+    : chainParams(CreateChainParams(net)) {
+    genesisActivationHeight = chainParams->GetConsensus().genesisHeight;
+    strictTxVersionHeight = chainParams->GetConsensus().strictTxVersionHeight;
+}
 
 void DummyConfig::SetChainParams(std::string net) {
     chainParams = CreateChainParams(net);

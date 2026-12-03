@@ -1386,7 +1386,7 @@ void CTxMemPool::CheckMempoolImplNL(
             CValidationState state;
             bool fCheckResult = tx->IsCoinBase() ||
                                 Consensus::CheckTxInputs(
-                                    *tx, state, mempoolDuplicate, nSpendHeight);
+                                    GlobalConfig::GetConfig(), *tx, state, mempoolDuplicate, nSpendHeight);
             assert(fCheckResult);
             UpdateCoins(*tx, mempoolDuplicate, 1000000);
         }
@@ -1411,7 +1411,7 @@ void CTxMemPool::CheckMempoolImplNL(
         } else {
             bool fCheckResult =
                 entryTx->IsCoinBase() ||
-                Consensus::CheckTxInputs(*entryTx, state,
+                Consensus::CheckTxInputs(GlobalConfig::GetConfig(), *entryTx, state,
                                          mempoolDuplicate, nSpendHeight);
             assert(fCheckResult);
             UpdateCoins(*entryTx, mempoolDuplicate, 1000000);

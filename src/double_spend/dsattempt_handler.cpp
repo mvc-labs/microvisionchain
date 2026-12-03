@@ -169,6 +169,15 @@ std::optional<bool> DSAttemptHandler::ValidateDoubleSpend(
     PrecomputedTransactionData txdata { *doubleSpend };
 
     unsigned int input { static_cast<unsigned int>(notificationDetails.doubleSpendTxnInput) };
+    if (doubleSpend->nVersion < 10 &&
+        (IsStrictTxVersionEnabled(mConfig, scriptdetails.spendHeight) ||
+         mConfig.GetStrictTxVersionPolicy())) {
+        std::string legacyReason;
+        if (!CheckStrictLegacyTxStructure(*doubleSpend, legacyReason) ||
+            !IsP2PKH(scriptdetails.scriptPubKey)) {
+            return false;
+        }
+    }
     LogPrint(BCLog::DOUBLESPEND, "Verifying script for txn %s, input %d\n", doubleSpend->GetId().ToString(), input);
 
     return CheckInputScripts(token, mConfig, false, scriptdetails.scriptPubKey, scriptdetails.amount,

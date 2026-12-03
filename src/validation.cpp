@@ -2128,7 +2128,11 @@ static void HandleInvalidStateForP2PNonOrphanTxn(
             // Never relay transactions that we would assign a non-zero DoS
             // score for, as we expect peers to do the same with us in that
             // case.
-            if (nDoS == 0) {
+            const bool isLegacyVersionReject {
+                state.GetRejectReason().rfind("bad-txns-legacy-version", 0) == 0
+            };
+            if (nDoS == 0 && state.GetRejectCode() != REJECT_INVALID &&
+                !isLegacyVersionReject) {
                 LogPrint(BCLog::TXNVAL,
                         "%s: Force relaying tx %s from whitelisted peer=%d\n",
                          enum_cast<std::string>(TxSource::p2p),
@@ -2509,6 +2513,11 @@ static void InvalidChainFound(const Config& config, const CBlockIndex *pindexNew
               __func__, tip->GetBlockHash().ToString(), chainActive.Height(),
               log(tip->GetChainWork().getdouble()) / log(2.0),
               DateTimeStrFormat("%Y-%m-%d %H:%M:%S", tip->GetBlockTime()));
+    const CBlockIndex& bestHeader = mapBlockIndex.GetBestHeader();
+    if (&bestHeader == pindexNew ||
+        bestHeader.GetAncestor(pindexNew->GetHeight()) == pindexNew) {
+        mapBlockIndex.SetBestHeaderUnconditional(*tip);
+    }
     CheckSafeModeParameters(config, pindexNew);
 }
 
@@ -2567,10 +2576,9 @@ std::pair<int32_t,int> GetSpendHeightAndMTP(const CCoinsViewCache &inputs) {
 }
 
 namespace Consensus {
-bool CheckTxInputs(const CTransaction &tx, CValidationState &state,
+bool CheckTxInputs(const Config& config, const CTransaction &tx, CValidationState &state,
                    const CCoinsViewCache &inputs, int32_t nSpendHeight) {
 
-    Config &config = GlobalConfig::GetConfig();
     int coinbaseMaturity;
     // This doesn't trigger the DoS code on purpose; if it did, it would make it
     // easier for an attacker to attempt to split the network.
@@ -2777,7 +2785,7 @@ std::optional<bool> CheckInputs(
 
     const auto [ spendHeight, mtp ] = GetSpendHeightAndMTP(inputs);
     (void)mtp;  // Silence unused variable warning
-    if (!Consensus::CheckTxInputs(tx, state, inputs, spendHeight))
+    if (!Consensus::CheckTxInputs(config, tx, state, inputs, spendHeight))
     {
         return false;
     }
@@ -4936,12 +4944,14 @@ bool ResetBlockFailureFlags(CBlockIndex *pindex) {
     int32_t nHeight = pindex->GetHeight();
 
     // Remove the invalidity flag from this block and all its descendants.
+    std::vector<const CBlockIndex*> reconsidered;
     mapBlockIndex.ForEachMutable(
         [&](CBlockIndex& index)
         {
             if (!index.IsValid() &&
                 index.GetAncestor(nHeight) == pindex) {
                 index.ModifyStatusWithClearedFailedFlags(mapBlockIndex);
+                reconsidered.push_back(&index);
                 if (index.IsValid(BlockValidity::TRANSACTIONS) &&
                     index.GetChainTx() &&
                     setBlockIndexCandidates.value_comp()(chainActive.Tip(),
@@ -4955,6 +4965,9 @@ bool ResetBlockFailureFlags(CBlockIndex *pindex) {
                 }
             }
         });
+    for (const CBlockIndex* index : reconsidered) {
+        mapBlockIndex.SetBestHeader(*index);
+    }
 
     // Remove the invalidity flag from all ancestors too.
     while (pindex != nullptr) {

@@ -83,6 +83,7 @@ std::mutex gBlockSyncStallMutex;
 int64_t gBlockSyncStallSince {0};
 int gBlockSyncStallTipHeight {-1};
 bool gBlockSyncStallAlertActive {false};
+int64_t gBlockSyncStallLastRescue {0};
 std::string gBlockSyncStallMessage;
 
 /** Relay map, protected by cs_main. */
@@ -113,7 +114,7 @@ bool CanRequestBlocksFromPeer(const Config& config, const CNodePtr& pnode)
          (pnode->fAddnode || pnode->fWhitelisted));
 }
 
-static constexpr int64_t LIMITED_PEER_BLOCK_WINDOW = MIN_BLOCKS_TO_KEEP - 6;
+static constexpr int64_t LIMITED_PEER_BLOCK_WINDOW = MIN_BLOCKS_TO_KEEP - 24;
 
 bool IsLimitedDownloadPeer(const Config& config, const CNodePtr& pnode)
 {
@@ -584,7 +585,7 @@ void GetBlockSyncStallState(bool& stalled, int64_t& stalledSince) {
 
 void CheckBlockSyncStall(const Config& config, CConnman& connman) {
     const int64_t alertMinutes { config.GetBlockSyncStallAlertMinutes() };
-    if(alertMinutes == 0) {
+    if(alertMinutes == 0 || fImporting || fReindex) {
         return;
     }
 
@@ -598,10 +599,14 @@ void CheckBlockSyncStall(const Config& config, CConnman& connman) {
         locator = chainActive.GetLocator(chainActive.Tip());
     }
 
-    const bool condition { bestHeaderHeight > tipHeight && !blockDownloadTracker.HasBlocksInFlight() };
+    const bool headersAhead { bestHeaderHeight > tipHeight };
+    const bool blocksInFlight { blockDownloadTracker.HasBlocksInFlight() };
     const int64_t now { GetTime() };
+    const int64_t threshold { alertMinutes * 60 };
     bool fireAlert {false};
+    bool performRescue {false};
     std::string alertMessage;
+    std::string rescueMessage;
     std::string recoveredMessage;
     {
         std::lock_guard<std::mutex> lock { gBlockSyncStallMutex };
@@ -614,10 +619,11 @@ void CheckBlockSyncStall(const Config& config, CConnman& connman) {
             gBlockSyncStallTipHeight = tipHeight;
             gBlockSyncStallSince = 0;
             gBlockSyncStallAlertActive = false;
+            gBlockSyncStallLastRescue = 0;
             gBlockSyncStallMessage.clear();
         }
 
-        if(!condition)
+        if(!headersAhead)
         {
             if(gBlockSyncStallAlertActive)
             {
@@ -625,6 +631,7 @@ void CheckBlockSyncStall(const Config& config, CConnman& connman) {
             }
             gBlockSyncStallSince = 0;
             gBlockSyncStallAlertActive = false;
+            gBlockSyncStallLastRescue = 0;
             gBlockSyncStallMessage.clear();
         }
         else
@@ -633,13 +640,28 @@ void CheckBlockSyncStall(const Config& config, CConnman& connman) {
             {
                 gBlockSyncStallSince = now;
             }
-            if(!gBlockSyncStallAlertActive && now - gBlockSyncStallSince >= alertMinutes * 60)
+            const bool noFlightTrigger {
+                !blocksInFlight && now - gBlockSyncStallSince >= threshold
+            };
+            const bool unansweredTrigger {
+                blocksInFlight && now - gBlockSyncStallSince >= 3 * threshold
+            };
+            if(!gBlockSyncStallAlertActive && (noFlightTrigger || unansweredTrigger))
             {
                 gBlockSyncStallAlertActive = true;
+                gBlockSyncStallLastRescue = now;
                 gBlockSyncStallMessage = strprintf("Block sync stalled: best header %d, tip %d",
                     bestHeaderHeight, tipHeight);
                 alertMessage = gBlockSyncStallMessage;
+                rescueMessage = alertMessage;
                 fireAlert = true;
+                performRescue = true;
+            }
+            else if(gBlockSyncStallAlertActive && now - gBlockSyncStallLastRescue >= threshold)
+            {
+                gBlockSyncStallLastRescue = now;
+                rescueMessage = gBlockSyncStallMessage;
+                performRescue = true;
             }
         }
     }
@@ -647,14 +669,14 @@ void CheckBlockSyncStall(const Config& config, CConnman& connman) {
     if(!recoveredMessage.empty())
     {
         LogPrintf("Block sync stall recovered: best header %d, tip %d\n", bestHeaderHeight, tipHeight);
-        if(GetMiscWarning() == recoveredMessage)
+        if(GetBlockSyncWarning() == recoveredMessage)
         {
-            SetMiscWarning("");
+            SetBlockSyncWarning("");
         }
         return;
     }
 
-    if(!fireAlert)
+    if(!performRescue)
     {
         return;
     }
@@ -708,10 +730,13 @@ void CheckBlockSyncStall(const Config& config, CConnman& connman) {
 
     LogPrintf("%s: peers=%d can_supply=%d not_connected_for_blocks=%d "
               "limited_outside_window=%d limited_download_disabled=%d rescue_getheaders_sent=%d\n",
-        alertMessage, peerCount, canSupply, notConnectedForBlocks,
+        rescueMessage, peerCount, canSupply, notConnectedForBlocks,
         limitedOutsideWindow, limitedDownloadDisabled, getheadersSent);
-    SetMiscWarning(alertMessage);
-    AlertNotify(alertMessage);
+    SetBlockSyncWarning(rescueMessage);
+    if(fireAlert)
+    {
+        AlertNotify(alertMessage);
+    }
 }
 
 void GetPeerDownloadInfo(const Config& config, const CNodePtr& pnode,
@@ -4722,6 +4747,16 @@ void SendGetDataBlocks(const Config &config, const CNodePtr& pto, CConnman& conn
             blockDownloadTracker.MarkBlockAsInFlight(config, {pindex->GetBlockHash(), pto->id}, state, *pindex);
             LogPrint(BCLog::NETMSG, "Requesting block %s (%d) peer=%d\n",
                      pindex->GetBlockHash().ToString(), pindex->GetHeight(), pto->id);
+        }
+        if (state->nBlocksInFlight == 0 && staller != -1) {
+            const CNodeStateRef stallerStateRef { GetState(staller) };
+            const CNodeStatePtr& stallerState { stallerStateRef.get() };
+            assert(stallerState);
+            if (stallerState->nStallingSince == 0) {
+                stallerState->nStallingSince = GetTimeMicros();
+                uint64_t avgbw { pto->GetAssociation().GetAverageBandwidth(StreamPolicy::MessageType::BLOCK).first };
+                LogPrint(BCLog::NETMSG, "Stall started (current speed %d) peer=%d\n", avgbw, staller);
+            }
         }
     }
     if (!vGetData.empty()) {

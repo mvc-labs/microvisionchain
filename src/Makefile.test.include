@@ -11,6 +11,7 @@ MVC_TESTS = \
   test/test_mvc.cpp \
   test/test_mvc.h \
   test/strict_tx_version_tests.cpp \
+  test/chainparams_release_values_tests.cpp \
   test/chainparams_regtest_tests.cpp
 
 test_test_mvc_SOURCES = $(MVC_TESTS)

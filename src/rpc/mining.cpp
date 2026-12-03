@@ -591,6 +591,13 @@ void getblocktemplate(const Config& config,
                            "MVC is downloading blocks...");
     }
 
+    const CBlockIndex* miningTip = chainActive.Tip();
+    const CBlockIndex& bestHeader = mapBlockIndex.GetBestHeader();
+    if (miningTip && bestHeader.GetHeight() - miningTip->GetHeight() > MAX_MINING_HEADER_LAG &&
+        bestHeader.GetChainWork() > miningTip->GetChainWork()) {
+        throw JSONRPCError(RPC_CLIENT_IN_INITIAL_DOWNLOAD, "MVC is downloading blocks...");
+    }
+
     static unsigned int nTransactionsUpdatedLast;
 
     if (!lpval.isNull()) {

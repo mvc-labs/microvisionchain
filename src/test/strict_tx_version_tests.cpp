@@ -4,20 +4,26 @@
 
 #include "test/test_mvc.h"
 
+#include "chainparamsbase.h"
 #include "coins.h"
 #include "config.h"
+#include "consensus/validation.h"
 #include "key.h"
 #include "primitives/transaction.h"
 #include "pubkey.h"
 #include "script/interpreter.h"
 #include "script/script.h"
 #include "script/sighashtype.h"
+#include "txdb.h"
 #include "uint256.h"
+#include "utilstrencodings.h"
 #include "validation.h"
 
 #include <boost/test/unit_test.hpp>
 #include <cassert>
+#include <climits>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -380,6 +386,265 @@ BOOST_FIXTURE_TEST_CASE(case16_config_height_boundary, StrictTxVersionFixture) {
     BOOST_CHECK(cfg.GetStrictTxVersionPolicy());
     cfg.SetStrictTxVersionPolicy(false);
     BOOST_CHECK(!cfg.GetStrictTxVersionPolicy());
+}
+
+BOOST_FIXTURE_TEST_CASE(case17_edge_opcodes_hybrid_pubkey_sighash_and_bounds, StrictTxVersionCoinsFixture) {
+    // OP_1, OP_16, OP_1NEGATE as first item must be rejected
+    for (opcodetype op : {OP_1, OP_16, OP_1NEGATE}) {
+        CScript ss;
+        ss << op << pkCompVec;
+        BOOST_CHECK(!IsStrictLegacyP2PKHScriptSig(ss));
+    }
+
+    // PUSHDATA2 and PUSHDATA4 non-minimal encodings must be rejected
+    {
+        CScript ssPd2;
+        ssPd2.push_back(OP_PUSHDATA2);
+        ssPd2.push_back(static_cast<uint8_t>(sig71Comp.size()));
+        ssPd2.push_back(0x00);
+        ssPd2.insert(ssPd2.end(), sig71Comp.begin(), sig71Comp.end());
+        ssPd2 << pkCompVec;
+        BOOST_CHECK(!IsStrictLegacyP2PKHScriptSig(ssPd2));
+
+        CScript ssPd4;
+        ssPd4.push_back(OP_PUSHDATA4);
+        ssPd4.push_back(static_cast<uint8_t>(sig71Comp.size()));
+        ssPd4.push_back(0x00);
+        ssPd4.push_back(0x00);
+        ssPd4.push_back(0x00);
+        ssPd4.insert(ssPd4.end(), sig71Comp.begin(), sig71Comp.end());
+        ssPd4 << pkCompVec;
+        BOOST_CHECK(!IsStrictLegacyP2PKHScriptSig(ssPd4));
+    }
+
+    // Hybrid pubkeys 0x06 and 0x07 must be rejected
+    for (uint8_t prefix : {uint8_t{0x06}, uint8_t{0x07}}) {
+        std::vector<uint8_t> hybridPk = pkUncompVec;
+        hybridPk[0] = prefix;
+        CScript ssHybrid;
+        ssHybrid << sig71Comp << hybridPk;
+        BOOST_CHECK(!IsStrictLegacyP2PKHScriptSig(ssHybrid));
+    }
+
+    // Undefined sighash base types (0x40, 0x44) rejected; ANYONECANPAY|FORKID (0xC1) accepted
+    for (uint8_t badHt : {uint8_t{0x40}, uint8_t{0x44}}) {
+        std::vector<uint8_t> sigBadHt = sig71Comp;
+        sigBadHt.back() = badHt;
+        CScript ssBadHt;
+        ssBadHt << sigBadHt << pkCompVec;
+        BOOST_CHECK(!IsStrictLegacyP2PKHScriptSig(ssBadHt));
+    }
+    for (uint8_t okHt : {uint8_t{0x42}, uint8_t{0x43}, uint8_t{0xC1}}) {
+        std::vector<uint8_t> sigOkHt = sig71Comp;
+        sigOkHt.back() = okHt;
+        CScript ssOkHt;
+        ssOkHt << sigOkHt << pkCompVec;
+        BOOST_CHECK(IsStrictLegacyP2PKHScriptSig(ssOkHt));
+    }
+
+    // Exact 64-byte and 72-byte valid LOW_S DER+FORKID signatures accepted; 74-byte rejected
+    {
+        std::vector<uint8_t> sig64 = BuildDerSig(
+            std::vector<uint8_t>(29, 0x11),
+            std::vector<uint8_t>(28, 0x22),
+            static_cast<uint8_t>(SIGHASH_ALL | SIGHASH_FORKID));
+        BOOST_REQUIRE_EQUAL(sig64.size(), 64U);
+        CScript ss64;
+        ss64 << sig64 << pkCompVec;
+        BOOST_CHECK(IsStrictLegacyP2PKHScriptSig(ss64));
+
+        std::vector<uint8_t> r33(33, 0x11);
+        r33[0] = 0x00;
+        r33[1] = 0x80;
+        std::vector<uint8_t> s32(32, 0x22);
+        s32[0] = 0x7f;
+        std::vector<uint8_t> sig72 = BuildDerSig(
+            r33, s32, static_cast<uint8_t>(SIGHASH_ALL | SIGHASH_FORKID));
+        BOOST_REQUIRE_EQUAL(sig72.size(), 72U);
+        CScript ss72;
+        ss72 << sig72 << pkCompVec;
+        BOOST_CHECK(IsStrictLegacyP2PKHScriptSig(ss72));
+
+        std::vector<uint8_t> r35(35, 0x11);
+        r35[0] = 0x00;
+        r35[1] = 0x80;
+        std::vector<uint8_t> sig74 = BuildDerSig(
+            r35, s32, static_cast<uint8_t>(SIGHASH_ALL | SIGHASH_FORKID));
+        BOOST_REQUIRE_EQUAL(sig74.size(), 74U);
+        CScript ss74;
+        ss74 << sig74 << pkCompVec;
+        BOOST_CHECK(!IsStrictLegacyP2PKHScriptSig(ss74));
+    }
+
+    // INT32_MIN version must be rejected cleanly without signed overflow UB
+    {
+        CMutableTransaction mtxMin;
+        mtxMin.nVersion = INT32_MIN;
+        mtxMin.vin.emplace_back(outP2PKH1, validScriptSig1);
+        mtxMin.vout.emplace_back(Amount(9000), p2pkh2);
+        std::string reason;
+        BOOST_CHECK(!CheckStrictLegacyTxInputs(CTransaction(mtxMin), coins, reason));
+        BOOST_CHECK_EQUAL(reason, "bad-txns-legacy-version-range");
+    }
+}
+
+BOOST_FIXTURE_TEST_CASE(case18_checktxinputs_uses_passed_config, StrictTxVersionCoinsFixture) {
+    DummyConfig dummyRegtest(CBaseChainParams::REGTEST);
+    BOOST_CHECK_EQUAL(dummyRegtest.GetChainParams().GetConsensus().strictTxVersionHeight, 1);
+    BOOST_CHECK_EQUAL(dummyRegtest.GetStrictTxVersionHeight(), 1);
+    BOOST_CHECK(IsStrictTxVersionEnabled(dummyRegtest, 1));
+
+    const int32_t savedHeight = testConfig.GetStrictTxVersionHeight();
+    std::string err;
+    BOOST_REQUIRE(testConfig.SetStrictTxVersionHeight(500, &err));
+
+    GlobalConfig callerCfg;
+    BOOST_REQUIRE(callerCfg.SetStrictTxVersionHeight(10, &err));
+    BOOST_CHECK(IsStrictTxVersionEnabled(callerCfg, 50));
+
+    CMutableTransaction badLegacy;
+    badLegacy.nVersion = 1;
+    badLegacy.vin.emplace_back(outP2PKH1, validScriptSig1);
+    badLegacy.vout.emplace_back(Amount(9000), p2pkh2);
+    badLegacy.vout.emplace_back(Amount(0), opReturn);
+
+    CValidationState stateEnforced;
+    BOOST_CHECK(!Consensus::CheckTxInputs(callerCfg, CTransaction(badLegacy), stateEnforced, coins, 50));
+    BOOST_CHECK_EQUAL(stateEnforced.GetRejectReason(), "bad-txns-legacy-version-non-p2pkh-output");
+
+    BOOST_REQUIRE(testConfig.SetStrictTxVersionHeight(savedHeight, &err));
+}
+
+BOOST_FIXTURE_TEST_CASE(case19_coinsdb_cursor_bestblock_matches_snapshot, StrictTxVersionCoinsFixture) {
+    CoinsDB db(16 * 1024 * 1024, 1024 * 1024, CoinsDB::MaxFiles::Default(), /*fMemory=*/true, /*fWipe=*/true);
+
+    {
+        std::unique_ptr<CCoinsViewDBCursor> curInit(db.Cursor());
+        BOOST_CHECK(curInit->GetBestBlock().IsNull());
+    }
+
+    const uint256 block1 = MakeTxId(0xb1);
+    const uint256 block2 = MakeTxId(0xb2);
+
+    {
+        CoinsDBSpan span1(db);
+        span1.AddCoin(outP2PKH1, CoinWithScript::MakeOwning(CTxOut(Amount(10000), p2pkh1), 1, false), false, 0);
+        span1.SetBestBlock(block1);
+        BOOST_REQUIRE(span1.TryFlush() == CoinsDBSpan::WriteState::ok);
+    }
+    BOOST_REQUIRE(db.Flush());
+
+    {
+        CoinsDBSpan span2(db);
+        span2.AddCoin(outP2PKH2, CoinWithScript::MakeOwning(CTxOut(Amount(20000), p2pkh2), 2, false), false, 0);
+        span2.SetBestBlock(block2);
+        BOOST_REQUIRE(span2.TryFlush() == CoinsDBSpan::WriteState::ok);
+    }
+
+    std::unique_ptr<CCoinsViewDBCursor> cur(db.Cursor());
+    BOOST_CHECK_EQUAL(cur->GetBestBlock().GetHex(), block1.GetHex());
+
+    std::vector<COutPoint> diskKeys;
+    while (cur->Valid()) {
+        COutPoint key;
+        CoinWithScript coin;
+        BOOST_REQUIRE(cur->GetKey(key));
+        BOOST_REQUIRE(cur->GetValue(coin));
+        diskKeys.push_back(key);
+        cur->Next();
+    }
+    BOOST_REQUIRE_EQUAL(diskKeys.size(), 1U);
+    BOOST_CHECK(diskKeys[0] == outP2PKH1);
+}
+
+
+BOOST_FIXTURE_TEST_CASE(case20_blackhole_exact_match, StrictTxVersionFixture) {
+    const CScript exact = CScript() << OP_DUP << OP_HASH160
+        << ParseHex("0000000000000000000000000000000000000000")
+        << OP_EQUALVERIFY << OP_CHECKSIG;
+    BOOST_CHECK(exact.IsBlackHoleAddress());
+
+    CScript oneByteOff = exact;
+    oneByteOff[10] = 1;
+    BOOST_CHECK(!oneByteOff.IsBlackHoleAddress());
+    CScript shortScript(exact.begin(), exact.end() - 1);
+    BOOST_CHECK(!shortScript.IsBlackHoleAddress());
+    CScript longScript = exact;
+    longScript << OP_0;
+    BOOST_CHECK(!longScript.IsBlackHoleAddress());
+    const CScript p2shLike = CScript() << OP_HASH160
+        << ParseHex("0000000000000000000000000000000000000000") << OP_EQUAL;
+    BOOST_CHECK(!p2shLike.IsBlackHoleAddress());
+}
+
+
+BOOST_FIXTURE_TEST_CASE(case21_input_coin_edge_cases, StrictTxVersionCoinsFixture) {
+    std::string reason;
+
+    CMutableTransaction missing;
+    missing.nVersion = 1;
+    missing.vin.emplace_back(COutPoint(MakeTxId(0xee), 0), validScriptSig1);
+    missing.vout.emplace_back(Amount(9000), p2pkh2);
+    BOOST_CHECK(!CheckStrictLegacyTxInputs(CTransaction(missing), coins, reason));
+    BOOST_CHECK_EQUAL(reason, "bad-txns-legacy-version-non-p2pkh-input");
+
+    CCoinsViewCache spentCoins(emptyView);
+    spentCoins.AddCoin(outP2PKH1, CoinWithScript::MakeOwning(CTxOut(Amount(10000), p2pkh1), 10, false), true, 1);
+    spentCoins.SpendCoin(outP2PKH1);
+    reason.clear();
+    BOOST_CHECK(!CheckStrictLegacyTxInputs(CTransaction(missing), spentCoins, reason));
+
+    CMutableTransaction partial;
+    partial.nVersion = 2;
+    partial.vin.emplace_back(outP2PKH1, validScriptSig1);
+    partial.vin.emplace_back(outP2PKH2, validScriptSig2);
+    partial.vin.emplace_back(outOpTrue, validScriptSig1);
+    partial.vout.emplace_back(Amount(9000), p2pkh1);
+    reason.clear();
+    BOOST_CHECK(!CheckStrictLegacyTxInputs(CTransaction(partial), coins, reason));
+    BOOST_CHECK_EQUAL(reason, "bad-txns-legacy-version-non-p2pkh-input");
+
+    CMutableTransaction oneBadScriptSig;
+    oneBadScriptSig.nVersion = 1;
+    oneBadScriptSig.vin.emplace_back(outP2PKH1, validScriptSig1);
+    CScript bad;
+    bad << std::vector<uint8_t>(36, 0x41) << sig71Uncomp << pkUncompVec;
+    oneBadScriptSig.vin.emplace_back(outP2PKH2, bad);
+    oneBadScriptSig.vout.emplace_back(Amount(9000), p2pkh2);
+    reason.clear();
+    BOOST_CHECK(!CheckStrictLegacyTxInputs(CTransaction(oneBadScriptSig), coins, reason));
+    BOOST_CHECK_EQUAL(reason, "bad-txns-legacy-version-non-p2pkh-scriptsig");
+}
+
+BOOST_FIXTURE_TEST_CASE(case22_overlong_signature_shape_does_not_verify, StrictTxVersionFixture) {
+    uint256 hash;
+    std::memset(hash.begin(), 7, 32);
+    std::vector<uint8_t> der;
+    BOOST_REQUIRE(keyComp.Sign(hash, der));
+    std::vector<uint8_t> sig = der;
+    sig.push_back(static_cast<uint8_t>(SIGHASH_ALL | SIGHASH_FORKID));
+    CScript good;
+    good << sig << pkCompVec;
+    BOOST_CHECK(IsStrictLegacyP2PKHScriptSig(good));
+    BOOST_CHECK(pubComp.Verify(hash, der));
+
+    const size_t rlen = sig[3];
+    std::vector<uint8_t> overlong = sig;
+    ++overlong[1];
+    overlong[5 + rlen] = static_cast<uint8_t>(overlong[5 + rlen] + 1);
+    overlong.insert(overlong.begin() + 6 + rlen, 0x01);
+    CScript shaped;
+    shaped << overlong << pkCompVec;
+    BOOST_CHECK(IsStrictLegacyP2PKHScriptSig(shaped));
+    BOOST_CHECK(!pubComp.Verify(hash, std::vector<uint8_t>(overlong.begin(), overlong.end() - 1)));
+
+    std::vector<uint8_t> zeroPadded = sig;
+    ++zeroPadded[1];
+    zeroPadded[5 + rlen] = static_cast<uint8_t>(zeroPadded[5 + rlen] + 1);
+    zeroPadded.insert(zeroPadded.begin() + 6 + rlen, 0x00);
+    CScript padded;
+    padded << zeroPadded << pkCompVec;
+    BOOST_CHECK(!IsStrictLegacyP2PKHScriptSig(padded));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

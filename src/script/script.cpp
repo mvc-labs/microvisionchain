@@ -226,10 +226,11 @@ std::string to_string(const CScript& s)
 bool cacheBlockHoleAddress;
 
 bool CScript::IsBlackHoleAddress() const {
-
-    const CScript p2pkh_script = CScript() << OP_DUP << OP_HASH160 <<  ParseHex("0000000000000000000000000000000000000000") << OP_EQUALVERIFY << OP_CHECKSIG;
-
-    return *this == p2pkh_script;
+    return size() == 25 && (*this)[0] == OP_DUP &&
+           (*this)[1] == OP_HASH160 && (*this)[2] == 0x14 &&
+           std::all_of(begin() + 3, begin() + 23,
+                       [](const uint8_t byte) { return byte == 0; }) &&
+           (*this)[23] == OP_EQUALVERIFY && (*this)[24] == OP_CHECKSIG;
 }
 
 size_t CountOp(const mvc::span<const uint8_t> s, const opcodetype opcode)

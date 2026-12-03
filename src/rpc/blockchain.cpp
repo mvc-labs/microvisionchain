@@ -1539,7 +1539,14 @@ struct CanonicalUTXOStats {
 static bool GetCanonicalUTXOStats(CoinsDB& coinsTip, CanonicalUTXOStats &stats) {
     std::unique_ptr<CCoinsViewDBCursor> pcursor(coinsTip.Cursor());
     stats.hashBlock = pcursor->GetBestBlock();
-    stats.nHeight = mapBlockIndex.Get(stats.hashBlock)->GetHeight();
+    if (stats.hashBlock.IsNull()) {
+        return false;
+    }
+    const CBlockIndex* statsIndex = mapBlockIndex.Get(stats.hashBlock);
+    if (!statsIndex) {
+        return false;
+    }
+    stats.nHeight = statsIndex->GetHeight();
 
     static constexpr char tag[] = "MVC-UTXO-CANONICAL-V1";
     static_assert(sizeof(tag) - 1 == 21);
@@ -1591,7 +1598,14 @@ static bool GetUTXOStats(CoinsDB& coinsTip, CCoinsStats &stats) {
 
     CHashWriter ss(SER_GETHASH, PROTOCOL_VERSION);
     stats.hashBlock = pcursor->GetBestBlock();
-    stats.nHeight = mapBlockIndex.Get(stats.hashBlock)->GetHeight();
+    if (stats.hashBlock.IsNull()) {
+        return false;
+    }
+    const CBlockIndex* statsIndex = mapBlockIndex.Get(stats.hashBlock);
+    if (!statsIndex) {
+        return false;
+    }
+    stats.nHeight = statsIndex->GetHeight();
     ss << stats.hashBlock;
     uint256 prevkey;
     std::map<uint32_t, CoinWithScript> outputs;
@@ -1728,7 +1742,7 @@ UniValue gettxoutsetinfo(const Config &config, const JSONRPCRequest &request) {
         CanonicalUTXOStats stats;
         if(!GetCanonicalUTXOStats(*pcoinsTip, stats))
         {
-            throw JSONRPCError(RPC_INTERNAL_ERROR, "Unable to read UTXO set");
+            throw JSONRPCError(RPC_INTERNAL_ERROR, "UTXO set is being updated, try again");
         }
         ret.push_back(Pair("height", int64_t(stats.nHeight)));
         ret.push_back(Pair("bestblock", stats.hashBlock.GetHex()));
@@ -1753,7 +1767,7 @@ UniValue gettxoutsetinfo(const Config &config, const JSONRPCRequest &request) {
         ret.push_back(
             Pair("total_amount", ValueFromAmount(stats.nTotalAmount)));
     } else {
-        throw JSONRPCError(RPC_INTERNAL_ERROR, "Unable to read UTXO set");
+        throw JSONRPCError(RPC_INTERNAL_ERROR, "UTXO set is being updated, try again");
     }
     return ret;
 }
@@ -1979,11 +1993,14 @@ UniValue getblockchaininfo(const Config &config,
             HelpExampleRpc("getblockchaininfo", ""));
     }
     
-    auto tip = chainActive.Tip();
+    CBlockIndex* tip = chainActive.Tip();
+    if (!tip) {
+        throw JSONRPCError(RPC_IN_WARMUP, "Blockchain data is not yet available");
+    }
 
     UniValue obj(UniValue::VOBJ);
     obj.push_back(Pair("chain", config.GetChainParams().NetworkIDString()));
-    obj.push_back(Pair("blocks", int(chainActive.Height())));
+    obj.push_back(Pair("blocks", tip->GetHeight()));
     obj.push_back(Pair("headers", mapBlockIndex.GetBestHeader().GetHeight()));
     obj.push_back(
         Pair("bestblockhash", tip->GetBlockHash().GetHex()));
@@ -2880,7 +2897,7 @@ UniValue getblockstats_impl(const Config &config,
     ret_all.pushKV("total_out", ValueFromAmount(total_out));
     ret_all.pushKV("total_size", total_size);
     ret_all.pushKV("totalfee", ValueFromAmount(totalfee));
-    ret_all.pushKV("txs", (int64_t)pindex->GetBlockTxCount());
+    ret_all.pushKV("txs", uint64_t(pindex->GetBlockTxCount()));
     ret_all.pushKV("utxo_increase", outputs - inputs);
     ret_all.pushKV("utxo_size_inc", utxo_size_inc);
 

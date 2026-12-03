@@ -279,6 +279,8 @@ extern uint64_t nPruneTarget;
 /** Block files containing a block-height within MIN_BLOCKS_TO_KEEP of
  * chainActive.Tip() will not be pruned. */
 static const int32_t MIN_BLOCKS_TO_KEEP = 288;
+/** Maximum accepted gap between the active tip and best header when serving mining work. */
+static constexpr int32_t MAX_MINING_HEADER_LAG = 6;
 
 static const signed int DEFAULT_CHECKBLOCKS = 6;
 static const unsigned int DEFAULT_CHECKLEVEL = 3;
@@ -962,7 +964,7 @@ namespace Consensus {
  * amounts). This does not modify the UTXO set. This does not check scripts and
  * sigs. Preconditions: tx.IsCoinBase() is false.
  */
-bool CheckTxInputs(const CTransaction &tx, CValidationState &state,
+bool CheckTxInputs(const Config& config, const CTransaction &tx, CValidationState &state,
                    const CCoinsViewCache &inputs, int32_t nSpendHeight);
 
 } // namespace Consensus

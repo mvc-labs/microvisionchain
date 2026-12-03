@@ -2023,7 +2023,7 @@ bool AppInitParameterInteraction(ConfigInit &config) {
                 return InitError("Invalid 'firstBlockReward' [too big], not accepted!");
             }
         } else {
-            LogPrintf("Both 'chaininitparam' and 'firstBlockReward' are not configured, use default %d. \n", chainparams.EconomicParams().firstBlockReward);
+            LogPrintf("Both 'chaininitparam' and 'firstBlockReward' are not configured, use default %" PRIu64 ". \n", chainparams.EconomicParams().firstBlockReward);
             firstBlockReward = chainparams.EconomicParams().firstBlockReward;
         }
         
@@ -2035,7 +2035,7 @@ bool AppInitParameterInteraction(ConfigInit &config) {
                 return InitError("Invalid 'initialReward' [too big], not accepted!");
             }
         } else {
-            LogPrintf("Both 'chaininitparam' and 'initialReward' are not configured, use default %d. \n", chainparams.EconomicParams().initialReward);
+            LogPrintf("Both 'chaininitparam' and 'initialReward' are not configured, use default %" PRIu64 ". \n", chainparams.EconomicParams().initialReward);
             initialReward = chainparams.EconomicParams().initialReward;
         }
 
@@ -2044,7 +2044,7 @@ bool AppInitParameterInteraction(ConfigInit &config) {
                 return InitError("Invalid 'subsidyHalvingInterval', not accepted!");
             }
         } else {
-            LogPrintf("Both 'chaininitparam' and 'subsidyHalvingInterval' are not configured, use default %d. \n", chainparams.EconomicParams().subsidyHalvingInterval);
+            LogPrintf("Both 'chaininitparam' and 'subsidyHalvingInterval' are not configured, use default %" PRIu64 ". \n", static_cast<uint64_t>(chainparams.EconomicParams().subsidyHalvingInterval));
             subsidyHalvingInterval = chainparams.EconomicParams().subsidyHalvingInterval;
         }
 
@@ -2363,6 +2363,10 @@ bool AppInitParameterInteraction(ConfigInit &config) {
 
     // Configure strict transaction version activation height and mempool policy.
     int64_t strictTxVersionHeightArg = gArgs.GetArg("-stricttxversionheight", chainparams.GetConsensus().strictTxVersionHeight);
+    if (chainparams.NetworkIDString() == CBaseChainParams::MAIN &&
+        gArgs.IsArgSet("-stricttxversionheight")) {
+        return InitError("-stricttxversionheight can only be changed on testnet and regtest");
+    }
     if (strictTxVersionHeightArg < 1 || strictTxVersionHeightArg > std::numeric_limits<int32_t>::max()) {
         return InitError(strprintf("Strict transaction version activation height must be between 1 and %d.",
                                    std::numeric_limits<int32_t>::max()));

@@ -12,6 +12,7 @@
 
 CCriticalSection cs_warnings;
 std::string strMiscWarning;
+std::string strBlockSyncWarning;
 SafeModeLevel currentSafeModeLevel = SafeModeLevel::NONE;
 
 void SetSafeModeLevel(const SafeModeLevel& safeModeLevel)
@@ -36,6 +37,16 @@ std::string GetMiscWarning() {
     return strMiscWarning;
 }
 
+void SetBlockSyncWarning(const std::string &strWarning) {
+    LOCK(cs_warnings);
+    strBlockSyncWarning = strWarning;
+}
+
+std::string GetBlockSyncWarning() {
+    LOCK(cs_warnings);
+    return strBlockSyncWarning;
+}
+
 std::string GetWarnings(const std::string &strFor) {
     std::string strStatusBar;
     std::string strRPC;
@@ -54,6 +65,10 @@ std::string GetWarnings(const std::string &strFor) {
     // Misc warnings like out of disk space and clock is wrong
     if (strMiscWarning != "") {
         strStatusBar = strMiscWarning;
+    }
+
+    if (strBlockSyncWarning != "") {
+        strStatusBar = strRPC = strBlockSyncWarning;
     }
 
     switch (currentSafeModeLevel)

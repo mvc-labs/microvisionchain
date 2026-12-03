@@ -293,9 +293,22 @@ bool CBlockTreeDB::ReadLastBlockFile(int &nFile) {
     return Read(DB_LAST_BLOCK, nFile);
 }
 
+static uint256 ReadSnapshotBestBlock(CDBIterator* cursor) {
+    uint256 snapshotBestBlock;
+    cursor->Seek(DB_BEST_BLOCK);
+    if (cursor->Valid()) {
+        char key = 0;
+        if (cursor->GetKey(key) && key == DB_BEST_BLOCK) {
+            cursor->GetValue(snapshotBestBlock);
+        }
+    }
+    return snapshotBestBlock;
+}
+
 CCoinsViewDBCursor *CoinsDB::Cursor() const {
-    CCoinsViewDBCursor *i = new CCoinsViewDBCursor(
-        const_cast<CDBWrapper &>(db).NewIterator(), GetBestBlock());
+    CDBIterator* iterator = const_cast<CDBWrapper &>(db).NewIterator();
+    const uint256 snapshotBestBlock = ReadSnapshotBestBlock(iterator);
+    CCoinsViewDBCursor *i = new CCoinsViewDBCursor(iterator, snapshotBestBlock);
     /**
      * It seems that there are no "const iterators" for LevelDB. Since we only
      * need read operations on it, use a const-cast to get around that
@@ -316,8 +329,9 @@ CCoinsViewDBCursor *CoinsDB::Cursor() const {
 
 // Same as CCoinsViewCursor::Cursor() with added Seek() to key txId
 CCoinsViewDBCursor* CoinsDB::Cursor(const TxId &txId) const {
-    CCoinsViewDBCursor* i = new CCoinsViewDBCursor(
-        const_cast<CDBWrapper&>(db).NewIterator(), GetBestBlock());
+    CDBIterator* iterator = const_cast<CDBWrapper&>(db).NewIterator();
+    const uint256 snapshotBestBlock = ReadSnapshotBestBlock(iterator);
+    CCoinsViewDBCursor* i = new CCoinsViewDBCursor(iterator, snapshotBestBlock);
     
     COutPoint op = COutPoint(txId, 0);
     CoinEntry key = CoinEntry(&op);

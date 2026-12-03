@@ -130,6 +130,13 @@ public:
         }
     }
 
+    void SetBestHeaderUnconditional(const CBlockIndex& bestHeader)
+    {
+        std::lock_guard lock{ mMutex };
+
+        mBestHeader = &bestHeader;
+    }
+
     const CBlockIndex& GetBestHeader() const
     {
         std::shared_lock lock{ mMutex };

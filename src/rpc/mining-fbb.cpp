@@ -6,6 +6,7 @@
 
 #include "mining.h"
 #include "config.h"
+#include "block_index_store.h"
 #include "chain.h"
 #include "consensus/merkle.h"
 #include "consensus/params.h"
@@ -53,6 +54,13 @@ CMiningCandidateRef mkblocktemplate(const Config& config, bool coinbaseRequired)
 
     if (IsInitialBlockDownload()) 
     {
+        throw JSONRPCError(RPC_CLIENT_IN_INITIAL_DOWNLOAD, "MVC is downloading blocks...");
+    }
+
+    const CBlockIndex* miningTip = chainActive.Tip();
+    const CBlockIndex& bestHeader = mapBlockIndex.GetBestHeader();
+    if (miningTip && bestHeader.GetHeight() - miningTip->GetHeight() > MAX_MINING_HEADER_LAG &&
+        bestHeader.GetChainWork() > miningTip->GetChainWork()) {
         throw JSONRPCError(RPC_CLIENT_IN_INITIAL_DOWNLOAD, "MVC is downloading blocks...");
     }
 

@@ -12,6 +12,7 @@
 #include "primitives/block.h"
 #include "protocol.h"
 
+#include <cctype>
 #include <memory>
 #include <vector>
 
@@ -61,7 +62,19 @@ inline std::string EconomicParamsMismatchField(
     if (values.subsidyHalvingInterval != defaults.subsidyHalvingInterval) {
         return "subsidyHalvingInterval";
     }
-    if (values.firstBlockGenesisLockScript != defaults.firstBlockGenesisLockScript) {
+    const auto equalHexCaseInsensitive = [](const std::string& a, const std::string& b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (size_t i = 0; i < a.size(); ++i) {
+            if (std::tolower(static_cast<unsigned char>(a[i])) !=
+                std::tolower(static_cast<unsigned char>(b[i]))) {
+                return false;
+            }
+        }
+        return true;
+    };
+    if (!equalHexCaseInsensitive(values.firstBlockGenesisLockScript, defaults.firstBlockGenesisLockScript)) {
         return "firstBlockGenesisLockScript";
     }
     if (values.genesisLockHeight != defaults.genesisLockHeight) {

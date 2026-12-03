@@ -1822,6 +1822,7 @@ void CConnman::ThreadOpenConnections() {
         // this here so we don't have to critsect vNodes inside mapAddresses
         // critsect.
         int nOutbound = 0;
+        int nOutboundForLimitedRatio = 0;
         int nLimitedOutbound = 0;
         std::set<std::vector<uint8_t>> setConnected;
         {
@@ -1837,8 +1838,14 @@ void CConnman::ThreadOpenConnections() {
                     // connecting to particular hosts if we used them here.
                     setConnected.insert(pnode->GetAssociation().GetPeerAddr().GetGroup());
                     nOutbound++;
-                    if (!(pnode->nServices & NODE_NETWORK) && (pnode->nServices & NODE_NETWORK_LIMITED)) {
-                        nLimitedOutbound++;
+                    if (!pnode->fFeeler) {
+                        nOutboundForLimitedRatio++;
+                        const ServiceFlags effectiveServices =
+                            pnode->nServices.load() != NODE_NONE ? pnode->nServices.load() : pnode->nServicesExpected;
+                        if (!(effectiveServices & NODE_NETWORK) &&
+                            (effectiveServices & NODE_NETWORK_LIMITED)) {
+                            nLimitedOutbound++;
+                        }
                     }
                 }
             }
@@ -1899,7 +1906,7 @@ void CConnman::ThreadOpenConnections() {
                 (addr.nServices & NODE_NETWORK_LIMITED);
             if ((addr.nServices & REQUIRED_SERVICES) != REQUIRED_SERVICES &&
                 (!limitedOnly || IsInitialBlockDownload() ||
-                 nLimitedOutbound * 2 >= nOutbound)) {
+                 nLimitedOutbound * 2 >= nOutboundForLimitedRatio)) {
                 continue;
             }
 

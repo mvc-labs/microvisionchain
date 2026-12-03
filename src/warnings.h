@@ -40,6 +40,8 @@ SafeModeLevel GetSafeModeLevel();
 
 void SetMiscWarning(const std::string &strWarning);
 std::string GetMiscWarning();
+void SetBlockSyncWarning(const std::string &strWarning);
+std::string GetBlockSyncWarning();
 std::string GetWarnings(const std::string &strFor);
 
 static const bool DEFAULT_TESTSAFEMODE = false;
