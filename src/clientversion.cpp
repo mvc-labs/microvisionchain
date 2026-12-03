@@ -36,8 +36,8 @@ const std::string CLIENT_NAME("MicroVisionChain");
  * * then, three options exist for determining CLIENT_BUILD:
  *   * if BUILD_DESC is defined, use that literally (output of git-describe)
  *   * if not, but GIT_COMMIT is defined, use
- *     v[maj].[min].[rev].[build]-g[commit]
- *   * otherwise, use v[maj].[min].[rev].[build]
+ *     v[maj].[min].[rev]-g[commit]
+ *   * otherwise, use v[maj].[min].[rev]
  * finally CLIENT_VERSION_SUFFIX is added
  */
 
@@ -55,15 +55,14 @@ const std::string CLIENT_NAME("MicroVisionChain");
 
 #define BUILD_DESC_WITH_SUFFIX(maj, min, rev, build, suffix)                   \
     "v" DO_STRINGIZE(maj) "." DO_STRINGIZE(min) "." DO_STRINGIZE(              \
-        rev) "." DO_STRINGIZE(build) "-" DO_STRINGIZE(suffix)
+        rev) "-" DO_STRINGIZE(suffix)
 
 #define BUILD_DESC_FROM_COMMIT(maj, min, rev, build, commit)                   \
     "v" DO_STRINGIZE(maj) "." DO_STRINGIZE(min) "." DO_STRINGIZE(              \
-        rev) "." DO_STRINGIZE(build) "-g" commit
+        rev) "-g" commit
 
 #define BUILD_DESC_FROM_UNKNOWN(maj, min, rev, build)                          \
-    "v" DO_STRINGIZE(maj) "." DO_STRINGIZE(min) "." DO_STRINGIZE(              \
-        rev) "." DO_STRINGIZE(build)
+    "v" DO_STRINGIZE(maj) "." DO_STRINGIZE(min) "." DO_STRINGIZE(rev)
 
 #ifndef BUILD_DESC
 #ifdef BUILD_SUFFIX
@@ -87,13 +86,8 @@ const std::string CLIENT_BUILD(BUILD_DESC CLIENT_VERSION_SUFFIX);
 
 static std::string FormatVersion(int shiftedVersion) {
 	const int nVersion = shiftedVersion>_MVC_VERSION_SHIFT ? shiftedVersion-_MVC_VERSION_SHIFT : shiftedVersion;
-    if (nVersion % 100 == 0)
-        return strprintf("%d.%d.%d", nVersion / 1000000,
-                         (nVersion / 10000) % 100, (nVersion / 100) % 100);
-    else
-        return strprintf("%d.%d.%d.%d", nVersion / 1000000,
-                         (nVersion / 10000) % 100, (nVersion / 100) % 100,
-						 nVersion % 100);
+    return strprintf("%d.%d.%d", nVersion / 1000000,
+                     (nVersion / 10000) % 100, (nVersion / 100) % 100);
 }
 
 std::string FormatFullVersion() {

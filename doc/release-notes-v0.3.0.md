@@ -2,6 +2,8 @@
 
 This document is a draft for owner review.
 
+From v0.3.0 onward, version numbers use three components (major.minor.patch).
+
 ## Upgrade urgency
 
 A consensus change activates at block 205344. All miners and nodes must
