@@ -7,6 +7,63 @@ Ubuntu 20.04, 22.04, and 24.04 without installing MVC-specific libraries.
 Unpack the tarball, copy `mvcd`, `mvc-cli`, and optionally `mvc-tx` to a
 directory in `PATH`, and configure the node as described below.
 
+## Upgrading from v0.2.x
+
+v0.3.0 must be running before block 203000; see
+[the release notes](doc/release-notes-v0.3.0.md). The existing data directory is
+used as is: no reindex and no resync.
+
+1. Download and verify the release:
+
+   ```sh
+   wget https://github.com/mvc-labs/microvisionchain/releases/download/v0.3.0/microvisionchain-0.3.0-x86_64-linux.tar.gz
+   wget https://github.com/mvc-labs/microvisionchain/releases/download/v0.3.0/microvisionchain-0.3.0-x86_64-linux.tar.gz.sha256
+   sha256sum -c microvisionchain-0.3.0-x86_64-linux.tar.gz.sha256
+   tar -xzf microvisionchain-0.3.0-x86_64-linux.tar.gz
+   ```
+
+2. Stop the node cleanly and wait until the process has exited and `mvcd.log`
+   ends with `Shutdown: done`. Use `mvc-cli stop`, or `systemctl stop <unit>` if
+   the node runs under systemd. With `Restart=always`, `mvc-cli stop` is not
+   enough because systemd starts the node again. With a large `dbcache`, flushing
+   can take longer than the systemd default of 90 seconds, so set
+   `TimeoutStopSec=1800` in the unit first. Never stop the node with `kill -9`:
+   unflushed state is lost, and the node has to re-sync from an older height.
+
+3. Back up the old binaries, then replace `mvcd`, `mvc-cli` and `mvc-tx` with the
+   files from `bin/`. The new binaries need no Boost, OpenSSL, BerkeleyDB,
+   libevent or ZeroMQ libraries; a library directory shipped with an older
+   release can stay and is simply not used.
+
+4. Review `mvc.conf`:
+   - remove `reindex=1` or `reindex-chainstate=1`;
+   - do not set `stricttxversionheight`; mainnet refuses to start with it;
+   - the chain economics are built in, so `chaininitparam`, `firstBlockReward`,
+     `initialReward`, `subsidyHalvingInterval`, `firstBlockGenesisLockScript`
+     and `genesisLockHeight` can be removed. If they are kept, they must match
+     the network values exactly (for example `subsidyHalvingInterval=147000`);
+     otherwise the node refuses to start;
+   - `whitelist` entries and raised `peertimeout`, `blockstallingtimeout`,
+     `blockdownloadslowfetchtimeout` or `blockstallingmindownloadspeed=0`
+     values that were only added to get past block-sync stalls are no longer
+     needed and can be removed;
+   - pruned mining nodes need no other change.
+
+5. Start the node and check it:
+
+   ```sh
+   mvc-cli getnetworkinfo | grep subversion
+   mvc-cli getblockchaininfo | grep -E '"(blocks|headers|stricttxversionheight|sync_stalled)"'
+   ```
+
+   Expect `/MicroVisionChain:0.3.0/` and `stricttxversionheight` 203000. Once the
+   node has caught up, `blocks` equals `headers` and `sync_stalled` is false.
+   Mining RPCs refuse to return templates while the node is more than six
+   blocks behind the best known header, so start mining after it has caught up.
+
+Until block 203000, the backed-up binaries can be restored on the same
+data directory. Do not downgrade after block 203000.
+
 ## Build from source on Ubuntu 20.04
 
 Install the build dependencies:
